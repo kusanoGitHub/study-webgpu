@@ -1,0 +1,325 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebGL2・WebGPU 学習計画</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* 縦一本の読み物。章は「WebGL2 の列 / WebGPU の列」を並べた札で、色で2つの道を見分ける */
+:root {
+  --bg: #f5f6f9;
+  --surface: #ffffff;
+  --fg: #1a2130;
+  --muted: #5a6478;
+  --line: #dce1ea;
+  --gl: #b8410f;
+  --gl-soft: #fbeee7;
+  --gpu: #2d58cc;
+  --gpu-soft: #eaf0fd;
+  --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+  --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.8;
+  padding-inline: 16px; padding-block: 40px 72px;
+}
+.wrap { max-width: 980px; margin-inline: auto; display: grid; gap: 48px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.35; margin: 0; }
+h1 { font-size: 30px; font-weight: 700; letter-spacing: .01em; }
+h2 { font-size: 21px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 17px; font-weight: 700; }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+.lead { color: var(--muted); max-width: 46em; }
+section { display: grid; gap: 18px; min-width: 0; }
+.tracks { display: flex; flex-wrap: wrap; gap: 8px; }
+.pill { font-family: var(--font-code); font-size: 12px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.gl { color: var(--gl); } .pill.gpu { color: var(--gpu); } .pill.q { color: var(--muted); }
+
+/* 進め方 */
+.cycle { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: step; }
+.cycle li { counter-increment: step; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.cycle li::before { content: counter(step); font-family: var(--font-code); font-weight: 600; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--fg); color: var(--bg); font-size: 13px; margin-top: 2px; }
+.cycle .who { font-size: 12px; color: var(--muted); font-weight: 500; }
+.cycle li > div { min-width: 0; display: grid; gap: 2px; }
+
+/* 実務の論点 */
+.qs { display: grid; gap: 8px; }
+.q { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.q .n { font-family: var(--font-code); font-weight: 600; color: var(--muted); }
+.q .t { min-width: 0; }
+.q .ch { font-family: var(--font-code); font-size: 12px; color: var(--gpu); white-space: nowrap; }
+
+/* 章の札 */
+.chapters { display: grid; gap: 16px; }
+.chap { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.chap header { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: baseline; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.chap header .num { font-family: var(--font-code); font-weight: 600; font-size: 13px; color: var(--muted); }
+.chap header .meta { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; }
+.col { padding: 14px 18px; min-width: 0; display: grid; gap: 6px; align-content: start; }
+.col + .col { border-left: 1px solid var(--line); }
+.col.gl { background: var(--gl-soft); }
+.col.gpu { background: var(--gpu-soft); }
+.col .lbl { font-family: var(--font-code); font-size: 11px; letter-spacing: .08em; font-weight: 600; text-transform: uppercase; }
+.col.gl .lbl { color: var(--gl); } .col.gpu .lbl { color: var(--gpu); }
+.col ul { margin: 0; padding-left: 1.1em; display: grid; gap: 2px; }
+.only { padding: 12px 18px; border-top: 1px dashed var(--line); display: grid; gap: 4px; }
+.only .lbl { font-size: 12px; font-weight: 700; color: var(--gpu); }
+.only p { font-size: 14px; }
+.foot { padding: 8px 18px 12px; font-size: 12px; color: var(--muted); font-family: var(--font-code); overflow-wrap: anywhere; }
+
+/* 記事 */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 8px; min-width: 0; align-content: start; }
+.box ol, .box ul { margin: 0; padding-left: 1.2em; display: grid; gap: 3px; }
+
+/* 決めること */
+.ask { background: var(--mark); border-radius: 10px; padding: 16px 18px; display: grid; gap: 10px; }
+.ask ol { margin: 0; padding-left: 1.2em; display: grid; gap: 8px; }
+.ask .def { color: var(--muted); font-size: 14px; }
+.note { font-size: 13px; color: var(--muted); }
+
+@media (max-width: 720px) {
+  h1 { font-size: 24px; }
+  .cols, .grid2 { grid-template-columns: 1fr; }
+  .col + .col { border-left: 0; border-top: 1px solid var(--line); }
+  .q { grid-template-columns: 36px 1fr; }
+  .q .ch { grid-column: 2; }
+  .chap header .meta { margin-left: 0; }
+}
+</style>
+
+<div class="wrap">
+
+<header style="display:grid;gap:14px">
+  <div class="tracks"><span class="pill gl">WebGL2</span><span class="pill gpu">WebGPU</span><span class="pill q">再学習 2026</span></div>
+  <h1>WebGL2・WebGPU 学習計画</h1>
+  <p class="lead">教材は『初めての WebGL 2』（オライリー・ジャパン）。本の章の順に WebGL2 を読み、各章の中身を WebGPU に置き換えて違いを確かめる。目標は、描画速度とパイプラインの組み方について、WebGL・WebGPU の実装者と意見を交わせるようになること。</p>
+</header>
+
+<section>
+  <h2><span class="sec">1</span>1章の進め方</h2>
+  <ol class="cycle">
+    <li><div><span class="who">kusano</span><strong>本の章を読む</strong><p>分からない所があれば、その場で質問する。私は WebGL2 の答えに、WebGPU ではどうなるかを添えて返す。</p></div></li>
+    <li><div><span class="who">kusano</span><strong>「第 N 章 読み終えた」と伝える</strong></div></li>
+    <li><div><span class="who">Claude</span><strong>描画を速くする施策を説明する</strong><p>その章の話題に関係する施策を、WebGL2 ではどう・WebGPU ではどう、の両方で説明する。前提は部品の多い大規模な CAD データ。<code>chNN/notes.md</code> の 10 節にも残す。</p></div></li>
+    <li><div><span class="who">Claude</span><strong>WebGPU への置き換え解説（教本）</strong><p>全章ぶんを先に <code>chNN/notes.md</code> に書いておき、読み終えたら読む。その章の内容を WebGPU で書くと何が変わるか、なぜ変わるのか。下の表で「WebGPU 独自」をその章に割り当てた機能も、ここで説明する。study-webgpu の該当コードも示す。</p></div></li>
+    <li><div><span class="who">Claude</span><strong>問題を出す（3 問 × WebGL2 版・WebGPU 版）</strong><p>同じ論点を2つの API で問う。形式は、説明する・コードの穴を埋める・コードの誤りを探す、をまぜる。解説を先にするのは、WebGPU 版の問題を本だけで解けない問題にしないため。</p></div></li>
+    <li><div><span class="who">kusano</span><strong>答える</strong><span class="who">Claude</span><p>採点し、間違えた所は理由まで解説する。解説・問題・解答・採点は <code>review/chNN/</code> に残す。</p></div></li>
+    <li><div><span class="who">Claude</span><strong>質問した所・間違えた所を wno.jp/webgl・wno.jp/webgpu の記事にする</strong><p>記事の候補は <code>review/questions.md</code> に積み、その章の問題が終わったらまとめて作る。</p></div></li>
+  </ol>
+  <p class="note">本の順序は守る。WebGPU 独自の機能も、本に似た話題がある章へ入れて、その順で学ぶ。</p>
+</section>
+
+<section>
+  <h2><span class="sec">2</span>実務の論点と、答えられるようになる章</h2>
+  <div class="qs">
+    <div class="q"><span class="n">Q1</span><span class="t">パイプラインは描く物の種類ごとにいくつあるか。数が増えすぎる問題に、<code>override</code> 定数とウーバーシェーダのどちらで対応しているか。</span><span class="ch">2章 → 6章 → 9章</span></div>
+    <div class="q"><span class="n">Q2</span><span class="t">パイプラインは起動時にまとめて作るか、必要なときに非同期で作るか（初回のカクつき対策）。</span><span class="ch">6章 → 9章</span></div>
+    <div class="q"><span class="n">Q3</span><span class="t">カリングは CPU か、コンピュートシェーダで GPU に寄せているか。</span><span class="ch">4章 → 5章 → 10章</span></div>
+    <div class="q"><span class="n">Q4</span><span class="t">稜線は、太さのある線を四角形で描いているか。</span><span class="ch">2章 → 10章</span></div>
+    <div class="q"><span class="n">Q5</span><span class="t">WebGL 版と WebGPU 版で、シェーダ（GLSL と WGSL）を2つ持つか、1つから生成するか。</span><span class="ch">2章 → 10章</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="sec">3</span>章ごとの計画</h2>
+  <p class="note">本の中身は study-webgpu の題材（ファイル名）から起こした。読み始めたら本の目次と照らし、違えばこの表を直す。</p>
+  <div class="chapters">
+
+    <article class="chap">
+      <header><span class="num">第1章</span><h3>はじめに</h3><span class="meta"></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li>canvas と WebGL2 コンテキストの取得</li><li><code>clearColor</code> / <code>clear</code></li><li>コンテキストの属性（アンチエイリアスなど）</li><li>キー入力・ショールームの紹介</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li><code>requestAdapter</code> → <code>requestDevice</code> → <code>context.configure</code>（非同期）</li><li>画面の消去は、レンダーパスの <code>loadOp: 'clear'</code> と <code>clearValue</code></li><li>命令は録ってから <code>queue.submit</code> で一括提出（WebGL は呼んだ瞬間に出る）</li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>アダプタとデバイスの違い、コマンドの記録と提出、デバイスを失ったとき（device lost）の扱い。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch01/ch01_01〜05<br>wno.jp/webgpu: first-triangle・clear-color・render-loop・error-scope</div>
+    </article>
+
+    <article class="chap">
+      <header><span class="num">第2章</span><h3>描画</h3><span class="meta"><span class="pill q">Q1 入口</span><span class="pill q">Q4</span><span class="pill q">Q5</span></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li>頂点とインデックス、VBO / IBO</li><li>VAO（頂点の並び方の記録）</li><li>GLSL ES 3.00 のシェーダ</li><li><code>drawArrays</code> / <code>drawElements</code></li><li>描画モード（三角形・線・点）</li><li>状態マシン（<code>isBuffer</code>・<code>getParameter</code>）</li><li>JSON のモデル読み込み（円錐・車）</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li><code>GPUBuffer</code> と用途フラグ、<code>writeBuffer</code></li><li>VAO の代わりに、頂点バッファのレイアウトをパイプラインに書く</li><li>WGSL のシェーダ</li><li><code>draw</code> / <code>drawIndexed</code></li><li>描画モードはパイプラインの <code>topology</code> に固定。<code>LINE_LOOP</code>・<code>TRIANGLE_FAN</code> は無い</li><li>状態を問い合わせる API が無い</li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p><strong>レンダーパイプラインの初登場</strong>。描き方を作るときに固めるので、描画モードを変えるだけで別のパイプラインが要る（Q1 の入口）。線の太さは 1px 固定で、太い線は四角形で描く（Q4）。GLSL と WGSL の書き方の差（Q5）。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch02（ch02_04 描画モード・ch02_05 状態マシン）<br>wno.jp/webgpu: vertex-buffer・index-buffer・vertex-shader・fragment-shader・vertex-index・primitive-topology</div>
+    </article>
+
+    <article class="chap">
+      <header><span class="num">第3章</span><h3>ライト</h3><span class="meta"></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li>法線</li><li>グーロー / フォンのシェーディング</li><li>ランバート反射・フォン反射</li><li>attribute・uniform・varying</li><li>点光源</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>uniform はバッファに詰め、bind group で渡す</li><li>varying は、ステージ間の <code>@location</code> 変数</li><li>行列ライブラリは gl-matrix から wgpu-matrix へ</li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>bind group と bind group レイアウト。WGSL の構造体の 16 バイト揃え（study の <code>padding</code> の行がその実例）。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch03<br>wno.jp/webgpu: uniform-buffer・bind-group・interstage-interpolate・lighting</div>
+    </article>
+
+    <article class="chap">
+      <header><span class="num">第4章</span><h3>カメラ</h3><span class="meta"><span class="pill q">Q3 前提</span></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li>モデルビュー行列（ワールド空間とカメラ空間での移動・回転）</li><li>法線行列</li><li>軌道カメラと追跡カメラ</li><li>透視投影と平行投影</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>クリップ空間の奥行きが 0〜1（WebGL は −1〜1）なので、投影行列が違う</li><li>深度テクスチャを自分で作り、レンダーパスに付ける</li><li>深度テストの設定はパイプラインに入る</li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>奥行きの範囲の違いと、深度の精度（reversed-Z）。座標が大きいと震える float32 の問題もここで扱う。視錐台の考え方は Q3（カリング）の前提。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch04<br>wno.jp/webgpu: mvp-matrices・depth-test</div>
+    </article>
+
+    <article class="chap">
+      <header><span class="num">第5章</span><h3>アニメーション</h3><span class="meta"><span class="pill q">Q3</span></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li><code>requestAnimationFrame</code> と行列スタック</li><li>フレーム落ちの再現</li><li>跳ねるボール</li><li>最適化（ジオメトリのキャッシュ・インスタンシング）</li><li>補間（線形・多項式・B スプライン）</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>毎コマの <code>writeBuffer</code> をまとめる</li><li>インスタンシングは、storage バッファと <code>instance_index</code>（study で実装済み）</li><li>物ごとのデータは dynamic offset でも引ける</li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p><strong>コンピュートシェーダ</strong>（ボールの動きを GPU で計算する。本の「動かす」に近いのでここ）。storage バッファ、レンダーバンドル。カリングを GPU で計算する入口（Q3）。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch05（5_4 がインスタンシング版）<br>wno.jp/webgpu: instancing・storage-buffer・compute-basics・render-bundle</div>
+    </article>
+
+    <article class="chap">
+      <header><span class="num">第6章</span><h3>色・深度テスト・アルファブレンド</h3><span class="meta"><span class="pill q">Q1 本題</span><span class="pill q">Q2</span></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li>頂点ごと・画素ごとの色</li><li>ライトの配列（uniform の配列）</li><li>方向光源・減衰・スポットライト</li><li>深度テスト</li><li>アルファブレンド</li><li>カリング</li><li>描く順と半透明</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>ブレンド・深度・カリングは、全部パイプラインに固定</li><li>不透明用と半透明用で、パイプラインが分かれる</li><li>ライトの配列は storage バッファへ</li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p><strong>パイプライン設計の本題</strong>。数が掛け算で増える問題、<code>override</code> 定数とウーバーシェーダの比較、キャッシュ、<code>createRenderPipelineAsync</code>、切り替えを減らす並べ方（パイプライン → bind group → バッファ）。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch06（6_9 ブレンド・6_10 カリング・6_11 描く順）<br>wno.jp/webgpu: blending・cull-mode・front-facing・override-constants・stencil</div>
+    </article>
+
+    <article class="chap">
+      <header><span class="num">第7章</span><h3>テクスチャ</h3><span class="meta"></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li>テクスチャマッピング</li><li>フィルタとミップマップ</li><li>ラッピング</li><li>複数のテクスチャ</li><li>キューブマップ</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>テクスチャとサンプラーが別の物（WebGL は <code>texParameter</code> でテクスチャに付く）</li><li><code>copyExternalImageToTexture</code> と上下反転</li><li>キューブは <code>viewDimension: 'cube'</code></li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>ミップマップを自動で作る機能が無いので、自分でパイプラインを書く（study の <code>mipmapPipeline</code>）。テクスチャビュー。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch07（7_3 フィルタとミップマップ）<br>wno.jp/webgpu: texture-sampler・copy-external-image・mipmaps・skybox</div>
+    </article>
+
+    <article class="chap">
+      <header><span class="num">第8章</span><h3>ピッキング</h3><span class="meta"></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li>画面に出さないフレームバッファ</li><li>レンダーバッファ</li><li>色で物を見分ける</li><li><code>readPixels</code> で読み戻す</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>フレームバッファは無く、レンダーパスにテクスチャビューを付ける</li><li>色ではなく、<code>r32uint</code> に部品 ID を書ける</li><li>読み戻しは <code>copyTextureToBuffer</code> → <code>mapAsync</code></li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>読み戻しが非同期（WebGL の <code>readPixels</code> は止まって待つ）。描き先の形式が違えば別のパイプラインが要る。CAD の部品選択につながる話。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch08/8_1（pickingPipeline）<br>wno.jp/webgpu: render-to-texture・map-async・multiple-render-targets</div>
+    </article>
+
+    <article class="chap">
+      <header><span class="num">第9章</span><h3>総まとめ（車のショールーム）</h3><span class="meta"><span class="pill q">Q1</span><span class="pill q">Q2</span></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li>アプリの足場づくり</li><li>車のショールーム</li><li>操作と複数のライト</li><li>Blender のモデル</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>多数のモデル × 複数のパイプラインの管理</li><li>bind group を変わる頻度で分ける（1コマ・材質・物）</li><li>パイプラインのレイアウトを共通にする</li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>描画ループの設計。study の ch09 は物ごとに毎回 <code>setPipeline</code> しているので、並べ替えとまとめた <code>writeBuffer</code> に直すならどうするかを考える。レンダーバンドル。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch09/9_3（triangle / line の2本のパイプライン）<br>wno.jp/webgpu: msaa・render-bundle・timestamp-query</div>
+    </article>
+
+    <article class="chap">
+      <header><span class="num">第10章</span><h3>応用</h3><span class="meta"><span class="pill q">Q3</span><span class="pill q">Q4</span><span class="pill q">Q5</span></span></header>
+      <div class="cols">
+        <div class="col gl"><span class="lbl">WebGL2（本）</span><ul><li>ポストプロセス</li><li>ポイントスプライト（パーティクル）</li><li>法線マッピング</li><li>レイトレーシング</li></ul></div>
+        <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>複数のパスをつなぐ</li><li>点の大きさを指定できないので、四角形をインスタンシングで描く（Q4 の太い線と同じ問題）</li><li>ポストプロセスをコンピュートシェーダで書く手もある</li></ul></div>
+      </div>
+      <div class="only"><span class="lbl">WebGPU 独自をここで</span><p><strong>GPU 主導の描画</strong>：コンピュートでカリングし、<code>drawIndexedIndirect</code> で描く（Q3）。multi-draw indirect はまだ実験機能。timestamp query で描画時間を測る。GLSL と WGSL の二重管理の選択肢（2本を手で書く・変換ツール・three.js の TSL）（Q5）。</p></div>
+      <div class="foot">study-webgpu: src/webgpu/ch10（10_1 ポストプロセス・10_2 パーティクル・10_4 レイトレーシング）<br>wno.jp/webgpu: multiple-passes・particles・normal-map・shadow-map・indirect-draw・game-of-life・atomics・workgroup-memory・storage-texture</div>
+    </article>
+
+  </div>
+</section>
+
+<section>
+  <h2><span class="sec">4</span>学習の記録（このリポジトリの review/）</h2>
+  <div class="grid2">
+    <div class="box">
+      <h3>置くもの</h3>
+      <ul>
+        <li><code>review/README.md</code>：進め方と、章ごとの進み具合の表</li>
+        <li><code>review/plan.html</code>：この計画（<code>npx serve</code> で開ける）</li>
+        <li><code>review/questions.md</code>：質問と間違えた所の索引。復習と記事の候補を兼ねる</li>
+        <li><code>review/chNN/notes.md</code>：教本（WebGPU への置き換え解説。先に書いてある）と、質問への答え</li>
+        <li><code>review/chNN/quiz.md</code>：問題（WebGL2 版・WebGPU 版）、解答、採点、解説</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>復習のしかた</h3>
+      <ul>
+        <li>まず <code>questions.md</code> を上から見る。間違えた所だけが並んでいる</li>
+        <li>章を見返すときは <code>quiz.md</code> の問題だけを読み、答えを隠して解き直す</li>
+        <li>コードで確かめたいときは、<code>notes.md</code> にある <code>src/webgl2/</code>・<code>src/webgpu/</code> の該当ファイルを開く</li>
+        <li>このリポジトリは公開なので、個人的なことは書かない</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="sec">5</span>wno.jp/webgl と wno.jp/webgpu の記事</h2>
+  <div class="grid2">
+    <div class="box">
+      <h3>今あるもの</h3>
+      <ul>
+        <li><strong>wno.jp/webgpu</strong>：公開済みで 43 項目。項目ごとに説明と、WebGPU で動く見本がある。上の章ごとの札の下に、関係する項目の名前を並べた</li>
+        <li><strong>wno.jp/webgl</strong>：まだ無い（今は 404）。WebGL2 の機能の記事はここに作る</li>
+      </ul>
+      <h3>1本の記事の形</h3>
+      <ol>
+        <li>ひとことで言うと</li>
+        <li>WebGL2 ではどう書くか / WebGPU ではどう書くか</li>
+        <li>なぜそう変わったのか</li>
+        <li>描画速度・大規模データでの意味</li>
+        <li>動くデモ（値を変えて結果を見られる）</li>
+        <li>出典（仕様・MDN・Chrome の解説）</li>
+      </ol>
+    </div>
+    <div class="box">
+      <h3>作り方</h3>
+      <ul>
+        <li>WebGPU の記事は、既存の一覧（<code>src/components/pages/webgpu/catalog/list.ts</code>）に項目を足す</li>
+        <li>WebGL の記事は、<code>/webgpu</code> と同じ作り（マス目の一覧と項目ページ）で <code>/webgl</code> を新しく作る</li>
+        <li>wno-portfolio の今のブランチには触れず、dev から別の作業机を切る</li>
+        <li>コミット・push・PR は、kusano さんの指示があるときだけ</li>
+      </ul>
+      <h3>問題との結び付け</h3>
+      <ul>
+        <li><code>quiz.md</code> の各問題に「参考」として、その問題を詳しく説明している記事へのリンクを付ける</li>
+        <li>まだ記事が無い論点は「記事予定」と書き、<code>questions.md</code> に候補として積む。記事ができたらリンクに差し替える</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="sec">6</span>決まったこと（2026-12-26）</h2>
+  <div class="ask">
+    <ol>
+      <li><strong>問題の数</strong><div class="def">3 問それぞれに WebGL2 版と WebGPU 版を作り、1章で計 6 問。</div></li>
+      <li><strong>記事の公開</strong><div class="def">記事はまず手元で作って確認する。公開する前に、毎回 kusano さんに「公開してよいか」を聞き、OK をもらってから公開する。</div></li>
+      <li><strong>動くデモ</strong><div class="def">記事には動くデモを入れる。/webgpu の既存項目と同じく、WebGPU 非対応のブラウザには、その旨を表示する。</div></li>
+    </ol>
+  </div>
+</section>
+
+</div>
