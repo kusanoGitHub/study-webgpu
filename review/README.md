@@ -20,7 +20,7 @@
 
 | 章 | 題 | 読了 | 正答 | ノート | 問題 |
 |---|---|---|---|---|---|
-| 1 | はじめに | | | [教本](ch01/notes.md)・[HTML](ch01/index.html) | |
+| 1 | はじめに | 2026-12-31 | | [教本](ch01/notes.md)・[HTML](ch01/index.html) | [問題](ch01/quiz.md) |
 | 2 | 描画 | | | [教本](ch02/notes.md)・[HTML](ch02/index.html) | |
 | 3 | ライト | | | [教本](ch03/notes.md)・[HTML](ch03/index.html) | |
 | 4 | カメラ | | | [教本](ch04/notes.md)・[HTML](ch04/index.html) | |

@@ -122,7 +122,7 @@ section { display: grid; gap: 18px; min-width: 0; }
   <ol class="cycle">
     <li><div><span class="who">kusano</span><strong>本の章を読む</strong><p>分からない所があれば、その場で質問する。私は WebGL2 の答えに、WebGPU ではどうなるかを添えて返す。</p></div></li>
     <li><div><span class="who">kusano</span><strong>「第 N 章 読み終えた」と伝える</strong></div></li>
-    <li><div><span class="who">Claude</span><strong>描画を速くする施策を説明する</strong><p>その章の話題に関係する施策を、WebGL2 ではどう・WebGPU ではどう、の両方で説明する。前提は部品の多い大規模な CAD データ。<code>chNN/notes.md</code> の 10 節にも残す。</p></div></li>
+    <li><div><span class="who">Claude</span><strong>描画を速くする施策を説明する</strong><p>その章の話題に関係する施策を、WebGL2 ではどう・WebGPU ではどう、の両方で説明する。前提は部品の多い大量のモデルデータ。<code>chNN/notes.md</code> の 10 節にも残す。</p></div></li>
     <li><div><span class="who">Claude</span><strong>WebGPU への置き換え解説（教本）</strong><p>全章ぶんを先に <code>chNN/notes.md</code> に書いておき、読み終えたら読む。その章の内容を WebGPU で書くと何が変わるか、なぜ変わるのか。下の表で「WebGPU 独自」をその章に割り当てた機能も、ここで説明する。study-webgpu の該当コードも示す。</p></div></li>
     <li><div><span class="who">Claude</span><strong>問題を出す（3 問 × WebGL2 版・WebGPU 版）</strong><p>同じ論点を2つの API で問う。形式は、説明する・コードの穴を埋める・コードの誤りを探す、をまぜる。解説を先にするのは、WebGPU 版の問題を本だけで解けない問題にしないため。</p></div></li>
     <li><div><span class="who">kusano</span><strong>答える</strong><span class="who">Claude</span><p>採点し、間違えた所は理由まで解説する。解説・問題・解答・採点は <code>review/chNN/</code> に残す。</p></div></li>
@@ -289,7 +289,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <li>ひとことで言うと</li>
         <li>WebGL2 ではどう書くか / WebGPU ではどう書くか</li>
         <li>なぜそう変わったのか</li>
-        <li>描画速度・大規模データでの意味</li>
+        <li>描画速度・大量のモデルデータでの意味</li>
         <li>動くデモ（値を変えて結果を見られる）</li>
         <li>出典（仕様・MDN・Chrome の解説）</li>
       </ol>
