@@ -133,7 +133,7 @@ pass.drawIndexed(indexCount);</code></pre>
 </section>
 <section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
 <p>第2章は「頂点を GPU に渡して描く」章。描画を速くする施策の多くはここに集まる。描く命令の回数を減らす、頂点データを小さくする、切り替えを減らす、の3つが軸になる。</p>
-<h3>同じマテリアルの部品をまとめて1つにする（ジオメトリの結合）</h3>
+<h3>同じマテリアルの部品をまとめて1つにする（ジオメトリーの結合）</h3>
 <ul><li><strong>何が速くなるか</strong>：CPU 側（描く命令の回数と、そのたびのブラウザの検証）</li><li><strong>WebGL2 では</strong>：同じシェーダー・同じ色の部品の頂点を1本のバッファにまとめ、<code>drawElements</code> 1回で描く。部品ごとの行列は、結合するときに頂点へ掛けておく</li><li><strong>WebGPU では</strong>：同じ。1本の頂点バッファと番号のバッファにまとめ、<code>drawIndexed</code> 1回で描く</li><li><strong>大量のモデルデータでの効きどころ</strong>：数万部品が数十〜数百回の描画に減る。部品数が多いほど効く</li><li><strong>注意</strong>：結合すると部品ごとに動かす・隠す・色を変えるのが難しくなる。頂点に部品番号を持たせ、第3章の「色の表」と組み合わせると両立できる</li></ul>
 <h3>頂点データを小さくする（量子化）</h3>
 <ul><li><strong>何が速くなるか</strong>：GPU 側（頂点を読むメモリの帯域）と、読み込み（ダウンロードと GPU への転送）</li><li><strong>WebGL2 では</strong>：<code>vertexAttribPointer(loc, 3, gl.SHORT, true, ...)</code> のように、正規化された <code>SHORT</code> / <code>BYTE</code> で渡す。位置は部品の境界箱の中で 16 ビットの整数にして、シェーダーで「復元の行列」を掛けて元の座標に戻す。法線は <code>BYTE</code>（8ビット）や <code>INT_2_10_10_10_REV</code> で足りる</li><li><strong>WebGPU では</strong>：頂点の形式（format）に <code>'snorm16x4'</code>、<code>'snorm8x4'</code>、<code>'unorm10-10-10-2'</code> などを指定する</li><li><strong>大量のモデルデータでの効きどころ</strong>：位置 12 バイト＋法線 12 バイト（float32）が、位置 8 バイト＋法線 4 バイトになり、頂点のデータが半分になる</li><li><strong>注意</strong>：WebGPU には 8・16 ビットの「3つ組」の形式が無い（<code>snorm16x3</code> は無い）。4つ組にして1つ余らせる</li></ul>
@@ -161,6 +161,15 @@ pass.drawIndexed(indexCount);</code></pre>
 </section>
 <section id="qa"><h2>質問への答え</h2>
 <p>（章を読みながら出た質問と答えを、ここに足していく）</p>
+<h3>「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</h3>
+<p>「三角形（と点・線）を、画面のピクセルに塗り分けるだけの装置」という意味。3D のことは何も知らない。</p>
+<ul><li><strong>ラスタライズ</strong>：「この三角形は、どのピクセルを覆うか」を決めること。ラスター＝ピクセルの格子</li><li><strong>WebGL がしてくれること</strong>：頂点シェーダーが出した座標（クリップ空間。画面の中が −1〜1 の範囲）で三角形を組み、覆うピクセルを決め、頂点の値をピクセルごとに補間して、フラグメントシェーダーに渡す。その後、深度テストとブレンドをして描き先に書く</li><li><strong>WebGL がしてくれないこと</strong>：カメラ、ライト、3D の物、行列。どれも自分でシェーダーと JS に書く。本の第3章（ライト）・第4章（カメラ）がそれに当たる</li><li><strong>流れ</strong>：頂点シェーダー → 三角形を組む → ラスタライズ（覆うピクセルを決め、値を補間）→ フラグメントシェーダー → 深度テスト・ブレンド → 描き先</li><li><strong>ほかの描き方との違い</strong>：レイトレーシングは、ピクセルから光線を飛ばして当たる物を探す。ラスタライズは逆に、三角形からピクセルを決める。三角形が多くても速いので、リアルタイムの描画はほぼラスタライズ</li></ul>
+<p><strong>WebGL2</strong></p>
+<ul><li>上の流れがそのまま <code>gl.drawArrays</code> / <code>gl.drawElements</code> の中で起きる。シェーダーは2つ（頂点・フラグメント）だけで、ほかは決まった処理を設定で切り替える（<code>gl.enable(gl.DEPTH_TEST)</code>、<code>gl.blendFunc</code> など）</li></ul>
+<p><strong>WebGPU</strong></p>
+<ul><li>描画パイプライン（<code>createRenderPipeline</code>）が同じラスタライズの流れ。<code>primitive</code>（三角形か線か、裏面を描くか）、<code>depthStencil</code>、<code>fragment.targets[].blend</code> で設定する</li><li>それに加えて、ラスタライズを通らない<strong>計算パイプライン</strong>（<code>createComputePipeline</code>）がある。ピクセルではなく、ただの配列を GPU で計算する。見える物を絞る計算（カリング）などに使える</li><li>WebGPU の標準には、レイトレーシング専用の機能は無い</li></ul>
+<p><strong>速さとの関係</strong></p>
+<ul><li><strong>ピクセルの数で重くなる</strong>：フラグメントシェーダーは、三角形が覆うピクセルの数だけ動く。解像度を上げる、重なった物を何度も塗る（オーバードロー）と重くなる。不透明な物を手前から描くと、深度テストで奥のピクセルを捨てられる</li><li><strong>小さすぎる三角形も重い</strong>：GPU はピクセルを 2×2 のまとまりで塗るので、1ピクセルより小さい三角形が大量にあると、塗らないピクセルの分まで計算が無駄になる。遠くの部品は粗いジオメトリーに替える（LOD）と効く</li></ul>
 </section>
 <nav class="bottom"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 </div>
