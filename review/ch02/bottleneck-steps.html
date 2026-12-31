@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>詰まる所を順に外す</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* 図解の1枚もの。色は plan.html と同じ。CPU=橙、GPU の頂点=青、GPU のピクセル=紫、GPU の計算=緑 */
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --s1: #1f7a4d; --s1-soft: #e6f4ec; --s2: #8a6400; --s2-soft: #fbf3d9; --s3: #2d58cc; --s3-soft: #eaf0fd;
+  --hit: #e0352b; --hit-soft: #fde4e1;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    --s1: #6fcf9b; --s1-soft: #14261d; --s2: #e3c15a; --s2-soft: #2a2412; --s3: #86a2ff; --s3-soft: #18203a;
+    --hit: #ff7a70; --hit-soft: #3a1b18;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+  --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+  --s1: #6fcf9b; --s1-soft: #14261d; --s2: #e3c15a; --s2-soft: #2a2412; --s3: #86a2ff; --s3-soft: #18203a;
+  --hit: #ff7a70; --hit-soft: #3a1b18;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.8; padding: 32px 16px 72px; }
+.wrap { max-width: 1080px; margin-inline: auto; display: grid; gap: 44px; }
+h1, h2, h3 { line-height: 1.35; margin: 0; text-wrap: balance; }
+h1 { font-size: 28px; }
+h2 { font-size: 20px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 16px; }
+p { margin: 0; }
+a { color: var(--gpu); }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+section { display: grid; gap: 16px; min-width: 0; }
+.lead { color: var(--muted); max-width: 48em; }
+.nav { font-size: 13px; color: var(--muted); }
+.note { font-size: 13px; color: var(--muted); }
+ul { margin: 0; padding-left: 1.3em; }
+:root { --px: #7a3fc2; --px-soft: #f1eafb; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --px: #c19bff; --px-soft: #251a38; } }
+:root[data-theme="dark"] { --px: #c19bff; --px-soft: #251a38; }
+
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid var(--line); padding: 5px 8px; text-align: left; vertical-align: top; }
+th { background: var(--bg); font-weight: 700; white-space: nowrap; }
+.cmp td:first-child { white-space: nowrap; font-weight: 700; background: var(--bg); }
+.sum { background: var(--mark); border-radius: 10px; padding: 14px 16px; font-weight: 500; }
+.fig { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; overflow-x: auto; }
+.fig svg { display: block; width: 100%; min-width: 620px; height: auto; }
+.fig text { font-family: var(--font-body); font-size: 13px; fill: currentColor; }
+.fig .m { fill: var(--muted); font-size: 12px; }
+
+/* 手順の札 */
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; counter-reset: st; }
+.step { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.step h3::before { counter-increment: st; content: counter(st); display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fg); color: var(--bg); font-size: 13px; margin-right: 8px; }
+.step p, .step li { font-size: 13.5px; }
+
+/* 試す */
+.sim { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 16px; }
+.inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px 20px; }
+.inputs label { display: grid; gap: 2px; font-size: 13px; color: var(--muted); }
+.inputs b { color: var(--fg); font-family: var(--font-code); font-size: 13px; }
+.inputs input[type=range] { width: 100%; }
+.seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 999px; overflow: hidden; width: fit-content; }
+.seg button { font: inherit; font-size: 13px; padding: 4px 14px; border: 0; background: var(--surface); color: var(--fg); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--fg); color: var(--bg); font-weight: 700; }
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 12px; }
+.group { border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; align-content: start; }
+.group h3 { font-size: 14px; color: var(--c); }
+.g-cpu { --c: var(--gl); } .g-vtx { --c: var(--gpu); } .g-px { --c: var(--px); }
+.opt { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; font-size: 13.5px; align-items: start; cursor: pointer; padding: 3px 4px; border-radius: 6px; }
+.opt input { margin-top: 5px; }
+.opt small { grid-column: 2; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.opt.next { background: var(--mark); }
+.opt.off { opacity: .45; cursor: not-allowed; }
+.bars { display: grid; gap: 8px; }
+.bar { display: grid; grid-template-columns: 7.5em 1fr 5.5em; gap: 10px; align-items: center; font-size: 13px; }
+.track { position: relative; height: 22px; background: var(--bg); border-radius: 6px; overflow: hidden; display: flex; }
+.track span { height: 100%; transition: width .35s; }
+.track .over { position: absolute; right: 4px; top: 1px; font-size: 12px; font-weight: 700; color: #fff; }
+.line60 { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--hit); }
+.ms { font-family: var(--font-code); font-size: 12.5px; text-align: right; }
+.bar.worst .ms, .bar.worst .lab { color: var(--hit); font-weight: 700; }
+.lab { font-weight: 500; }
+.verdict { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.verdict > div { background: var(--bg); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; }
+.verdict b { font-size: 18px; font-family: var(--font-code); }
+.go { display: flex; flex-wrap: wrap; gap: 8px; }
+.go button { font: inherit; font-size: 14px; font-weight: 700; padding: 7px 16px; border-radius: 999px; border: 1.5px solid var(--fg); background: var(--fg); color: var(--bg); cursor: pointer; }
+.go button.sub { background: var(--surface); color: var(--fg); font-weight: 500; }
+.go button:disabled { opacity: .4; cursor: default; }
+ol.log { margin: 0; padding-left: 1.6em; font-size: 13.5px; display: grid; gap: 4px; }
+ol.log:empty::before { content: "まだ手を打っていない。「次の1手を打つ」を押すと、ここに手順が残る。"; color: var(--muted); margin-left: -1.6em; }
+ol.log .from { color: var(--hit); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+</style>
+
+<div class="wrap">
+<header style="display:grid;gap:10px">
+  <p class="nav"><a href="index.html">← 第2章の教本</a> ・ <a href="../ch01/draw-structure-code.html">3段の構造をコードにする</a></p>
+  <h1>詰まる所を順に外す</h1>
+  <p class="lead">部品の多いモデルを速く描くときの、問題の解き方。1フレームは CPU と GPU が分担して作るので、遅いのは「いちばん時間のかかっている所」だけ。そこを測って外し、また測る。外すたびに、詰まる所は CPU の命令の数 → GPU の頂点の数 → GPU のピクセルの数、と移っていく。</p>
+</header>
+
+<section>
+  <h2>1. なぜ「詰まる所」だけを見るのか</h2>
+  <p>CPU と GPU は同時に動く。CPU が次のフレームの命令を作っている間に、GPU は前のフレームを描いている。だから1フレームの時間は、<b>CPU と GPU の遅いほう</b>で決まる。速いほうをいくら速くしても、フレームの時間は変わらない。</p>
+  <div class="fig">
+    <svg viewBox="0 0 900 250" role="img" aria-label="CPU と GPU が1フレームずつずれて同時に動く図。遅いほうがフレームの間隔を決める">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <text x="10" y="22" font-weight="700">A. CPU が詰まっているとき（部品が多く、命令の数が多い）</text>
+      <text x="10" y="58" class="m">CPU</text><text x="10" y="92" class="m">GPU</text>
+      <g fill="var(--gl-soft)" stroke="var(--gl)"><rect x="60" y="40" width="250" height="28" rx="5"/><rect x="310" y="40" width="250" height="28" rx="5"/><rect x="560" y="40" width="250" height="28" rx="5"/></g>
+      <text x="185" y="59" text-anchor="middle">フレーム1 の命令を作る</text><text x="435" y="59" text-anchor="middle">フレーム2</text><text x="685" y="59" text-anchor="middle">フレーム3</text>
+      <g fill="var(--gpu-soft)" stroke="var(--gpu)"><rect x="310" y="74" width="90" height="28" rx="5"/><rect x="560" y="74" width="90" height="28" rx="5"/><rect x="810" y="74" width="80" height="28" rx="5"/></g>
+      <text x="355" y="93" text-anchor="middle">1 を描く</text><text x="605" y="93" text-anchor="middle">2 を描く</text>
+      <text x="480" y="93" class="m" text-anchor="middle">GPU は待っている</text>
+      <text x="10" y="138" font-weight="700">B. GPU が詰まっているとき（三角形やピクセルが多い）</text>
+      <text x="10" y="174" class="m">CPU</text><text x="10" y="208" class="m">GPU</text>
+      <g fill="var(--gl-soft)" stroke="var(--gl)"><rect x="60" y="156" width="70" height="28" rx="5"/><rect x="310" y="156" width="70" height="28" rx="5"/><rect x="560" y="156" width="70" height="28" rx="5"/></g>
+      <text x="95" y="175" text-anchor="middle">1</text><text x="345" y="175" text-anchor="middle">2</text><text x="595" y="175" text-anchor="middle">3</text>
+      <text x="220" y="175" class="m" text-anchor="middle">CPU は待っている</text>
+      <g fill="var(--gpu-soft)" stroke="var(--gpu)"><rect x="130" y="190" width="250" height="28" rx="5"/><rect x="380" y="190" width="250" height="28" rx="5"/><rect x="630" y="190" width="250" height="28" rx="5"/></g>
+      <text x="255" y="209" text-anchor="middle">フレーム1 を描く</text><text x="505" y="209" text-anchor="middle">フレーム2</text><text x="755" y="209" text-anchor="middle">フレーム3</text>
+      <path d="M310 236H560" stroke="var(--hit)" stroke-width="2" marker-start="url(#ar)" marker-end="url(#ar)"/>
+      <text x="572" y="241" fill="var(--hit)" style="fill:var(--hit)">フレームの間隔＝遅いほうの長さ</text>
+    </svg>
+  </div>
+  <p class="note">A で GPU の側を速くしても、B で CPU の側を速くしても、フレームの間隔は1ミリ秒も縮まない。手を打つ前に、どちらが詰まっているかを必ず確かめる。GPU の中も「頂点（三角形の数）」と「ピクセル（塗る面積）」に分かれ、どちらかが詰まる。</p>
+</section>
+
+<section>
+  <h2>2. 手順</h2>
+  <div class="steps">
+    <div class="step"><h3>測る</h3><p>CPU の時間と GPU の時間を別々に測る。</p><ul><li>CPU：1フレームの JS の処理を <code>performance.now()</code> で挟む</li><li>GPU（WebGPU）：<code>timestamp-query</code> で描画パスの始めと終わりの時刻を取る</li><li>GPU（WebGL2）：<code>EXT_disjoint_timer_query_webgl2</code></li><li>ブラウザーのパフォーマンスパネルでも、CPU と GPU の帯が見られる</li></ul></div>
+    <div class="step"><h3>詰まる所を見分ける</h3><p>測れないときは、1つずつ変えて速さが変わるかを見る。</p><ul><li>解像度を半分にすると速くなる → <b>ピクセル</b></li><li>部品の数は同じまま三角形を減らすと速くなる → <b>頂点</b></li><li>どちらでも変わらず、部品の数を減らすと速くなる → <b>CPU</b></li></ul></div>
+    <div class="step"><h3>そこだけ外す</h3><p>詰まっている所に効く手だけを打つ。ほかの所の手は、今は効かない（下の 4 節の表）。</p></div>
+    <div class="step"><h3>測り直す</h3><p>外すと、次に遅い所が詰まる所になる。もう一度 1 から。目標（たとえば 60fps＝1フレーム 16.7 ミリ秒）に届いたら止める。</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>3. 試してみる</h2>
+  <p>部品の多いモデルで、手を1つずつ打つと時間がどう変わるかを見る。<b>数字は考え方を見るための目安</b>で、実際の時間は端末とデータで大きく変わる。「次の1手を打つ」を押すと、いちばん詰まっている所に効く手を順に打つ。</p>
+  <div class="sim">
+    <div class="inputs">
+      <label>部品の数 <b id="v-parts"></b><input id="parts" type="range" min="1000" max="200000" step="1000" value="50000"></label>
+      <label>1部品あたりの三角形 <b id="v-tris"></b><input id="tris" type="range" min="50" max="2000" step="50" value="400"></label>
+      <label>画素密度（devicePixelRatio） <b id="v-dpr"></b><input id="dpr" type="range" min="1" max="3" step="0.5" value="2"></label>
+      <label>API<span class="seg" id="api"><button type="button" data-v="webgpu" aria-pressed="true">WebGPU</button><button type="button" data-v="webgl2" aria-pressed="false">WebGL2</button></span></label>
+    </div>
+
+    <div class="bars" id="bars"></div>
+    <div class="legend"><span><i style="background:var(--gl)"></i>CPU（JS と命令）</span><span><i style="background:var(--s1)"></i>GPU の計算（絞り込み）</span><span><i style="background:var(--gpu)"></i>GPU の頂点</span><span><i style="background:var(--px)"></i>GPU のピクセル</span><span><i style="border-left:2px dashed var(--hit);border-radius:0;width:2px"></i>60fps（16.7 ミリ秒）</span></div>
+    <div class="verdict" id="verdict"></div>
+    <div class="go"><button type="button" id="next">次の1手を打つ</button><button type="button" class="sub" id="reset">はじめに戻す</button></div>
+
+    <div class="groups" id="groups"></div>
+
+    <div><h3 style="font-size:14px;margin-bottom:6px">打った手の記録</h3><ol class="log" id="log"></ol></div>
+  </div>
+</section>
+
+<section>
+  <h2>4. 詰まる所ごとの手法</h2>
+  <div class="tbl"><table class="cmp">
+    <tr><th>詰まる所</th><th>手法</th><th>何が減るか</th><th>WebGL2</th><th>WebGPU</th></tr>
+    <tr><td rowspan="6" style="color:var(--gl)">CPU</td><td>1本のバッファーに詰めて、まとめて描く</td><td>描く命令の数</td><td>番号を先に足しておき、<code>WEBGL_multi_draw</code></td><td><code>setVertexBuffer</code> は1回、<code>drawIndexed</code> の <code>firstIndex</code>・<code>baseVertex</code> で指す</td></tr>
+    <tr><td>同じ部品はインスタンスで描く</td><td>描く命令の数</td><td><code>gl.drawElementsInstanced</code></td><td><code>drawIndexed</code> の <code>instanceCount</code></td></tr>
+    <tr><td>変わった所だけ直す（3段の構造）</td><td>毎フレームの一覧づくり</td><td colspan="2">一覧表を持ち続け、印の付いた行だけ書き直して送る（<code>bufferSubData</code>／<code>writeBuffer</code>）</td></tr>
+    <tr><td>包む箱のツリーで一気に捨てる</td><td>見えるかどうかの判定の手間</td><td colspan="2">組立品ごとに包む箱を持ち、箱が視野の外なら中の部品をまとめて捨てる</td></tr>
+    <tr><td>命令を記録して使い回す</td><td>命令を組み立てる JS の手間</td><td>無い</td><td><code>GPURenderBundle</code> と <code>executeBundles()</code></td></tr>
+    <tr><td>GPU に描く物を決めさせる（間接描画）</td><td>CPU の手間を部品の数から切り離す</td><td>計算シェーダーが無く、作りにくい</td><td>計算シェーダーで判定し、<code>drawIndexedIndirect</code> の引数を GPU 上に書く</td></tr>
+    <tr><td rowspan="4" style="color:var(--gpu)">GPU の頂点</td><td>視野の外を捨てる</td><td>描く三角形</td><td>CPU で判定</td><td>CPU か、計算シェーダーで判定</td></tr>
+    <tr><td>隠れた物を捨てる</td><td>描く三角形と、重ね塗り</td><td>前のフレームの深度を読む工夫が要る</td><td>前のフレームの深度を縮めた絵（Hi-Z）を計算シェーダーで引く</td></tr>
+    <tr><td>遠くは粗く（LOD）、小さく映る物は描かない</td><td>描く三角形</td><td colspan="2">部品ごとに粗さの違うジオメトリーを用意し、画面上の大きさで選ぶ</td></tr>
+    <tr><td>頂点を小さくする（量子化）</td><td>読み込みの帯域</td><td colspan="2">位置を 16 ビットの整数、法線を 8 ビットにして、シェーダーで戻す</td></tr>
+    <tr><td rowspan="4" style="color:var(--px)">GPU のピクセル</td><td>画素密度に上限、動いている間は解像度を下げる</td><td>塗るピクセルの数</td><td colspan="2"><code>canvas.width</code> を変える。描き先のテクスチャも作り直す</td></tr>
+    <tr><td>手前から描く・深度だけ先に描く</td><td>重ね塗り</td><td colspan="2">不透明な物を手前から並べる。深度テストで奥のピクセルを捨てる</td></tr>
+    <tr><td>動いている間は MSAA を切る</td><td>メモリと帯域</td><td>作るときにしか決められないので、自前の MSAA の描き先を使う</td><td>パイプラインと描き先を2組持って切り替える</td></tr>
+    <tr><td>重いシェーダーを軽くする</td><td>1ピクセルの計算</td><td colspan="2">動いている間は影や反射を切る、など</td></tr>
+    <tr><td style="color:var(--fg)">すべて</td><td>必要なときだけ描く</td><td>止まっている間のすべて</td><td colspan="2">カメラや物が変わったときだけ描く（第1章）</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>5. なぜこの順になりやすいか</h2>
+  <ul>
+    <li><b>はじめは CPU</b>：部品が数万〜数十万あると、部品1個ごとに命令を出すだけで1フレームを超える。GPU は待っているので、GPU の側を速くしても効かない</li>
+    <li><b>次は GPU の頂点</b>：命令をまとめると CPU が空き、GPU が詰まる所になる。部品の多いモデルは三角形も多いので、まず頂点が詰まる</li>
+    <li><b>CPU に戻ることがある</b>：視野の外を CPU で判定すると、その判定自体が CPU の手間になる。部品が多いと CPU がまた詰まり、判定を GPU に移す（間接描画）理由になる。上の「試してみる」でも起きる</li>
+    <li><b>最後に GPU のピクセル</b>：三角形が減ると、塗る面積が残る。画素密度の高い端末ほど効く</li>
+    <li><b>順は決まっていない</b>：データと端末で変わる。三角形が少なく画面が大きいなら、最初からピクセルが詰まることもある。毎回測ってから決める</li>
+  </ul>
+  <p class="sum">一言で言うと：まず測って、いちばん遅い所だけを外す。部品の多いモデルでは、CPU の命令の数 → GPU の頂点の数 → GPU のピクセルの数、の順に詰まりやすい。CPU の手間を部品の数から切り離す最後の手は、GPU に描く物を決めさせること。</p>
+</section>
+</div>
+
+<script>
+// 考え方を見るための目安の式。実測ではない
+const OPTS = [
+  { id: 'pack', g: 'cpu', gl: '1本に詰めて WEBGL_multi_draw で描く', gpu: '1本に詰めて、まとめて描く', d: 'バッファーの差し替えをやめ、マテリアルごとに1回で描く' },
+  { id: 'dirty', g: 'cpu', gl: '変わった所だけ直す', gpu: '変わった所だけ直す', d: '一覧表を毎フレーム作り直さない（3段の構造）' },
+  { id: 'bvh', g: 'cpu', gl: '包む箱のツリーで一気に捨てる', gpu: '包む箱のツリーで一気に捨てる', d: '視野の外の判定を、組立品ごとにまとめて行う' },
+  { id: 'indirect', g: 'cpu', gl: 'GPU に描く物を決めさせる', gpu: 'GPU に描く物を決めさせる（間接描画）', d: '判定を計算シェーダーへ移し、drawIndexedIndirect で描く', webgpuOnly: true },
+  { id: 'frustum', g: 'vtx', gl: '視野の外を捨てる', gpu: '視野の外を捨てる', d: '判定は CPU（間接描画なら GPU）' },
+  { id: 'occl', g: 'vtx', gl: '隠れた物を捨てる', gpu: '隠れた物を捨てる', d: '前のフレームの深度で判定する。間接描画が前提', needs: 'indirect' },
+  { id: 'lod', g: 'vtx', gl: '遠くは粗く（LOD）', gpu: '遠くは粗く（LOD）', d: '画面上の大きさで、粗いジオメトリーに替える' },
+  { id: 'res', g: 'px', gl: '動いている間は解像度を下げる', gpu: '動いている間は解像度を下げる', d: '縦横 0.75 倍にする' },
+  { id: 'front', g: 'px', gl: '手前から描く', gpu: '手前から描く', d: '深度テストで奥のピクセルを捨て、重ね塗りを減らす' },
+  { id: 'msaa', g: 'px', gl: '動いている間は MSAA を切る', gpu: '動いている間は MSAA を切る', d: '止まったら付けて描き直す' },
+];
+const GROUPS = { cpu: ['g-cpu', 'CPU に効く手'], vtx: ['g-vtx', 'GPU の頂点に効く手'], px: ['g-px', 'GPU のピクセルに効く手'] };
+const STAGE = { cpu: 'CPU', vtx: 'GPU の頂点', px: 'GPU のピクセル' };
+const SCALE = 50; // 棒の右端＝50 ミリ秒
+const $ = (id) => document.getElementById(id);
+const on = new Set();
+let api = 'webgpu';
+
+function usable(o) {
+  if (o.webgpuOnly && api === 'webgl2') return false;
+  if (o.needs && !(on.has(o.needs) && usable(OPTS.find((x) => x.id === o.needs)))) return false;
+  return true;
+}
+const has = (id) => on.has(id) && usable(OPTS.find((o) => o.id === id));
+
+function model() {
+  const parts = +$('parts').value, triPer = +$('tris').value, dpr = +$('dpr').value;
+  const ind = has('indirect');
+  // CPU：土台 + 一覧づくり + 見えるかどうかの判定 + 描く命令
+  const table = has('dirty') ? 0.2 : parts * 0.0006;
+  const cullCpu = has('frustum') && !ind ? parts * (has('bvh') ? 0.00004 : 0.0003) : 0;
+  const draws = has('pack') ? 60 : parts * (has('frustum') ? 0.5 : 1);
+  const cpu = 0.5 + table + cullCpu + draws * 0.004;
+  // GPU：計算（絞り込み） + 頂点 + ピクセル
+  const compute = ind ? parts * 0.000005 : 0;
+  const keep = (has('frustum') ? 0.5 : 1) * (has('occl') ? 0.4 : 1) * (has('lod') ? 0.35 : 1);
+  const vtx = (parts * triPer * keep) / 1.5e6;
+  const pixels = 1920 * 1080 * dpr * dpr * (has('res') ? 0.5625 : 1);
+  const overdraw = (has('front') ? 1.6 : 3) * (has('occl') ? 0.7 : 1);
+  const px = (pixels * overdraw * (has('msaa') ? 1 : 1.8)) / 6e6;
+  const gpu = compute + vtx + px;
+  const worst = cpu >= gpu ? 'cpu' : vtx >= px ? 'vtx' : 'px';
+  return { cpu, compute, vtx, px, gpu, frame: Math.max(cpu, gpu), worst, parts, triPer, dpr, draws };
+}
+
+function nextMove(m) {
+  const order = { cpu: ['pack', 'dirty', 'indirect', 'bvh'], vtx: ['frustum', 'indirect', 'occl', 'lod'], px: ['res', 'front', 'msaa'] }[m.worst];
+  for (const id of order) {
+    const o = OPTS.find((x) => x.id === id);
+    if (on.has(id) || !usable(o)) continue;
+    if (id === 'indirect' && m.worst === 'vtx' && !has('frustum')) continue;
+    if (id === 'bvh' && !has('frustum')) continue;
+    return o;
+  }
+  return null;
+}
+
+const fmt = (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(1)) + ' ms';
+const label = (o) => (api === 'webgl2' ? o.gl : o.gpu);
+
+function render() {
+  const m = model();
+  $('v-parts').textContent = m.parts.toLocaleString() + ' 個';
+  $('v-tris').textContent = m.triPer.toLocaleString() + '（合計 ' + Math.round((m.parts * m.triPer) / 1e4).toLocaleString() + ' 万）';
+  $('v-dpr').textContent = m.dpr;
+  const w = (v) => Math.min(v / SCALE, 1) * 100 + '%';
+  const line = `<i class="line60" style="left:${(16.7 / SCALE) * 100}%"></i>`;
+  const over = (v) => (v > SCALE ? `<span class="over">→ ${fmt(v)}</span>` : '');
+  const gpuW = Math.min(m.gpu / SCALE, 1);
+  const seg = (v, c) => `<span style="width:${(m.gpu ? v / m.gpu : 0) * gpuW * 100}%;background:${c}"></span>`;
+  $('bars').innerHTML = `
+    <div class="bar ${m.worst === 'cpu' ? 'worst' : ''}"><span class="lab">CPU</span><div class="track"><span style="width:${w(m.cpu)};background:var(--gl)"></span>${line}${over(m.cpu)}</div><span class="ms">${fmt(m.cpu)}</span></div>
+    <div class="bar ${m.worst !== 'cpu' ? 'worst' : ''}"><span class="lab">GPU</span><div class="track">${seg(m.compute, 'var(--s1)')}${seg(m.vtx, 'var(--gpu)')}${seg(m.px, 'var(--px)')}${line}${over(m.gpu)}</div><span class="ms">${fmt(m.gpu)}</span></div>`;
+  const fps = Math.min(1000 / m.frame, 999);
+  const nm = nextMove(m);
+  $('verdict').innerHTML = `
+    <div>1フレーム <b>${fmt(m.frame)}</b><br>${fps.toFixed(0)} fps ${m.frame <= 16.7 ? '（60fps に届いた）' : '（60fps に届かない）'}</div>
+    <div>詰まっている所 <b style="color:var(--hit)">${STAGE[m.worst]}</b><br><span class="note">GPU の内訳：計算 ${fmt(m.compute)}・頂点 ${fmt(m.vtx)}・ピクセル ${fmt(m.px)}。描く命令 ${Math.round(m.draws).toLocaleString()} 回</span></div>
+    <div>次に効く手<br><b style="font-size:15px;font-family:var(--font-body)">${nm ? label(nm) : 'この中には無い'}</b>${!nm && m.worst === 'cpu' && api === 'webgl2' ? '<br><span class="note">WebGL2 では計算シェーダーが無く、判定を GPU に移せない</span>' : ''}</div>`;
+  $('next').disabled = !nm;
+  $('groups').innerHTML = Object.entries(GROUPS).map(([g, [cls, title]]) =>
+    `<div class="group ${cls}"><h3>${title}</h3>${OPTS.filter((o) => o.g === g).map((o) => {
+      const ok = usable(o);
+      const why = o.webgpuOnly && api === 'webgl2' ? '（WebGL2 は計算シェーダーが無く使えない）' : o.needs && !ok ? '（先に「GPU に描く物を決めさせる」が要る）' : '';
+      return `<label class="opt ${nm && nm.id === o.id ? 'next' : ''} ${ok ? '' : 'off'}"><input type="checkbox" data-id="${o.id}" ${on.has(o.id) && ok ? 'checked' : ''} ${ok ? '' : 'disabled'}><span>${label(o)}</span><small>${o.d}${why}</small></label>`;
+    }).join('')}</div>`).join('');
+}
+
+$('groups').addEventListener('change', (e) => {
+  const id = e.target.dataset.id;
+  if (!id) return;
+  e.target.checked ? on.add(id) : on.delete(id);
+  render();
+});
+$('next').addEventListener('click', () => {
+  const before = model();
+  const o = nextMove(before);
+  if (!o) return;
+  on.add(o.id);
+  const after = model();
+  const li = document.createElement('li');
+  li.innerHTML = `<span class="from">${STAGE[before.worst]}</span> が詰まり（1フレーム ${fmt(before.frame)}）→ 「${label(o)}」→ ${fmt(after.frame)}、次に詰まるのは ${STAGE[after.worst]}`;
+  $('log').append(li);
+  render();
+});
+$('reset').addEventListener('click', () => { on.clear(); $('log').innerHTML = ''; render(); });
+['parts', 'tris', 'dpr'].forEach((id) => $(id).addEventListener('input', render));
+$('api').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  api = b.dataset.v;
+  $('api').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  render();
+});
+render();
+</script>
+</html>
