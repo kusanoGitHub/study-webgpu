@@ -12,7 +12,7 @@ WebGPU は「値はすべてバッファに詰め、そのバッファを**バ�
 
 1. 頂点に法線（面の向き）を持たせ、位置と一緒に属性として渡す
 2. `gl.getUniformLocation(program, 'uLightDirection')` で値の置き場所を聞いておく
-3. `gl.uniform3fv` / `gl.uniformMatrix4fv` で、光の向き・色、材質の色、行列を渡す
+3. `gl.uniform3fv` / `gl.uniformMatrix4fv` で、光の向き・色、マテリアルの色、行列を渡す
 4. 法線の変換には、モデルビュー行列の逆行列を転置した「法線行列」を使う（`mat4.invert` → `mat4.transpose`）
 5. グーロー：色を頂点シェーダーで計算し、三角形の中は色を補間する
 6. フォン：法線や光の向きを補間して渡し、色はフラグメントシェーダーで1画素ずつ計算する
@@ -67,10 +67,10 @@ WGSL では、値を `@group(0)`・`@group(1)`・`@group(2)` と最大4つの束
 | 束 | 中身 | 差し替える頻度 |
 |---|---|---|
 | group 0 | カメラの行列、光 | 1フレームに1回（パスの最初に1回 `setBindGroup`） |
-| group 1 | 材質（色、テクスチャ） | 材質が変わったとき |
+| group 1 | マテリアル（色、テクスチャ） | マテリアルが変わったとき |
 | group 2 | 物ごとの行列、法線行列 | 物ごと |
 
-第2章の「パイプライン → バインドグループ → バッファ」の並べ替えと組み合わせると、同じ材質の物を続けて描くことで group 1 の差し替えも減る。
+第2章の「パイプライン → バインドグループ → バッファ」の並べ替えと組み合わせると、同じマテリアルの物を続けて描くことで group 1 の差し替えも減る。
 
 **(3) レイアウトを「共有」すると、束をパイプラインどうしで使い回せる**
 バインドグループには、形を表す「バインドグループレイアウト」がある。`device.createBindGroupLayout` で自分で作り、`device.createPipelineLayout` で全部のパイプラインに同じものを渡すと、group 0 のカメラの束は、面用のパイプラインでも線用のパイプラインでもそのまま使える。パイプラインを切り替えても、合う束は差し直す必要がない。
@@ -113,7 +113,7 @@ WGSL では、値を `@group(0)`・`@group(1)`・`@group(2)` と最大4つの束
 - `src/webgpu/ch03/3_3/ch03_03_goraud-phong.html`：
   - GUI の値を変えるたびに `setupUniforms(); render();` を呼んでいる。`render()` は中で `requestAnimationFrame(render)` を呼ぶので、変えるたびに描画ループが1本ずつ増える。回転が速くなり、1フレームに何度も描くことになる。値を変えたときは `writeBuffer` だけ呼び、ループは増やさない。
   - 同じく `setupUniforms()` は呼ぶたびに `createBuffer` で新しいバッファと束を作り、古いものを捨てていない。
-  - カメラ・光・材質をすべて1つの構造体に入れ、毎フレーム光と材質まで書き直している。変わるのはモデルビュー行列だけなので、束を分けると書く量が減る。
+  - カメラ・光・マテリアルをすべて1つの構造体に入れ、毎フレーム光とマテリアルまで書き直している。変わるのはモデルビュー行列だけなので、束を分けると書く量が減る。
   - 毎フレーム、確認用の `debugBuffer` にも同じ値をコピーしている。確認が済んだら外す。
 - `src/webgpu/ch03/3_7/ch03_07_positional-lighting.html`：
   - 毎フレーム `updateUniforms` の中で、物ごとに `createBindGroup` を呼んでいる。束は起動時に1回作れば、中身を書き換えるだけで反映される。
@@ -149,7 +149,7 @@ WGSL では、値を `@group(0)`・`@group(1)`・`@group(2)` と最大4つの束
 
 ### 値を更新の頻度で分ける
 - **何が速くなるか**：CPU 側（値を書き込む回数と、束を付け替える回数）
-- **WebGPU では**：毎フレーム変わるもの（カメラ・光）を group 0、材質ごとのものを group 1、物ごとのものを group 2 に分ける。group 0 はフレームの最初に1回付ければ、パイプラインを切り替えても（レイアウトが合っていれば）付け直さなくてよい。全パイプラインで group 0 のレイアウトを共通にしておく
+- **WebGPU では**：毎フレーム変わるもの（カメラ・光）を group 0、マテリアルごとのものを group 1、物ごとのものを group 2 に分ける。group 0 はフレームの最初に1回付ければ、パイプラインを切り替えても（レイアウトが合っていれば）付け直さなくてよい。全パイプラインで group 0 のレイアウトを共通にしておく
 - **WebGL2 では**：カメラと光を uniform ブロックにまとめ、`uniformBlockBinding` で全シェーダーの同じ結び付け番号につなぐ。1本の uniform バッファを毎フレーム1回書けば、全シェーダーから読める
 - **大規模 CAD での効きどころ**：カメラの行列を部品の数だけ書く、という無駄が消える。部品が数万あると、この差は大きい
 - **注意**：WebGPU の `layout: 'auto'` はパイプラインごとに別のレイアウトになり、束を使い回せない。共有したいなら、レイアウトを自分で作って渡す
@@ -161,7 +161,7 @@ WGSL では、値を `@group(0)`・`@group(1)`・`@group(2)` と最大4つの束
 - **大規模 CAD での効きどころ**：物ごとに束やバッファを作らずに済む。書き込みも、全部の行列を1回の `writeBuffer` / `bufferSubData` でまとめて送れる
 - **注意**：(1) の動的オフセットは、1つの値が小さくても 256 バイトおきになるので、メモリの無駄が出る。数が多いなら (2) の storage が向く
 
-### 色（材質）を表にして、番号で引く
+### 色（マテリアル）を表にして、番号で引く
 - **何が速くなるか**：CPU 側（色の違いで描画を分けなくてよくなる）
 - **WebGPU では**：全部の色を storage バッファに表として並べ、頂点やインスタンスに持たせた番号で引く
 - **WebGL2 では**：storage バッファが無いので、色の表をテクスチャに入れて `texelFetch` で引くか、uniform ブロックの配列に入れる（uniform ブロックの大きさは、保証されている最小が 16KB なので、数が多いならテクスチャ）
@@ -184,6 +184,16 @@ WGSL では、値を `@group(0)`・`@group(1)`・`@group(2)` と最大4つの束
 **この節の出典**
 - [MDN WebGL2RenderingContext.uniformBlockBinding()](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/uniformBlockBinding)
 - [MDN WebGL2RenderingContext.bindBufferRange()](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/bindBufferRange)
+
+## 11. 動画
+
+すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。
+
+### WebGL2
+- [WebGL 2: Directional diffuse lighting](https://www.youtube.com/watch?v=EcLagI5JWHs)（Andrew Adamson・33分・2022年）：法線、内積、法線用の行列（逆行列の転置）、なめらかな陰影まで。
+
+### WebGPU
+- [WebGPU for Beginners: Bind Groups and Bindings](https://www.youtube.com/watch?v=mk8ZeEXsRvc)（GetIntoGameDev・14分）：1つにまとめていたバインドグループを「フレームごと」と「マテリアルごと」に分け直す。10 節の「更新頻度で分ける」の実演になっている。
 
 ---
 

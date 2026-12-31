@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第10章 応用 — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- notes.md から build.mjs で作った写し。直すときは notes.md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><a href="../ch09/index.html">← 第9章</a><a href="../plan.html">計画</a><span></span></nav>
+<h1>第10章 応用 — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li><li><a href="#qa">質問への答え</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch10/</code>（01_post-process・02_point-sprites・03_normal-map・04_ray-tracing、<code>common/js/PostProcess.js</code>）と <code>src/webgpu/ch10/</code>（10_1〜10_4。粒子は 10_2_1 点・10_2_2 テクスチャの2つ）</p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>この章は、これまでの道具を組み合わせた応用の見本を4つ並べる。後処理（ポストプロセス）、粒子、法線の絵（ノーマルマップ）、フラグメントシェーダーだけで描くレイトレーシング。<br>WebGPU では、ここに計算シェーダー（コンピュートシェーダー）が加わる。「描く」だけでなく「GPU で計算して、その結果で描く」ことができる。描画の速さで効いてくるのは、「どれを描くかを GPU に選ばせる」間接描画。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<p><strong>後処理（<code>ch10_01</code>）</strong></p>
+<ol><li>画面と同じ大きさのテクスチャを持つフレームバッファに、場面を普通に描く（<code>PostProcess.js</code>）</li><li>画面に戻し、画面いっぱいの四角形（三角形2枚）に、そのテクスチャを貼って描く</li><li>貼るときのフラグメントシェーダーを替えると、効果が変わる（白黒・反転・ぼかし・揺れ・粒状ノイズ）。替えるのは、パネルで効果を選んだときだけ（<code>configureShader</code>）</li></ol>
+<p><strong>粒子（<code>ch10_02</code>）</strong></p>
+<ul><li>粒子の位置と残り寿命を CPU で毎フレーム計算し、<code>bufferData</code> で送り直す</li><li><code>gl.POINTS</code> で描き、頂点シェーダーの <code>gl_PointSize</code> で点の大きさを決める。重なりは加算のブレンド（<code>blendFunc(SRC_ALPHA, ONE)</code>）</li></ul>
+<p><strong>法線の絵（<code>ch10_03</code>）</strong></p>
+<ul><li>頂点に接線（tangent）を足し、法線・接線・従法線で行列（TBN）を作る。光と視線の向きを「面の上の向き」に直して、絵から読んだ法線で光を計算する</li></ul>
+<p><strong>レイトレーシング（<code>ch10_04</code>）</strong></p>
+<ul><li>画面いっぱいの四角形を描き、フラグメントシェーダーの中で、ピクセルごとに球との交わりを計算する</li></ul>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="js"><code>// 後処理：パス1で場面をテクスチャへ、パス2でそれを読んで画面へ
+const sceneTex = device.createTexture({          // 最初に1回（リサイズ時だけ作り直す）
+  size: [w, h], format,
+  usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+});
+// 毎フレーム
+const enc = device.createCommandEncoder();
+const p1 = enc.beginRenderPass({ colorAttachments: [{ view: sceneTex.createView(), loadOp: 'clear', storeOp: 'store' }], /* 深度 */ });
+drawScene(p1); p1.end();
+const p2 = enc.beginRenderPass({ colorAttachments: [{ view: context.getCurrentTexture().createView(), loadOp: 'clear', storeOp: 'store' }] });
+p2.setPipeline(effectPipelines.get(currentEffect));  // 効果ごとのパイプラインは作り置き
+p2.setBindGroup(0, postGroup);
+p2.draw(3);                                       // 画面を覆う三角形1枚。頂点バッファ無し
+p2.end();
+device.queue.submit([enc.finish()]);</code></pre>
+<pre data-lang="wgsl"><code>// 見えている物だけを数え、間接描画の引数を GPU が書く
+struct DrawArgs { indexCount: u32, instanceCount: atomic&lt;u32&gt;, firstIndex: u32, baseVertex: i32, firstInstance: u32 };
+@group(0) @binding(0) var&lt;storage, read&gt;       bounds  : array&lt;vec4f&gt;;   // 物ごとの包む球（中心と半径）
+@group(0) @binding(1) var&lt;storage, read_write&gt; visible : array&lt;u32&gt;;     // 見えている物の番号
+@group(0) @binding(2) var&lt;storage, read_write&gt; args    : DrawArgs;
+@group(0) @binding(3) var&lt;uniform&gt;             frustum : array&lt;vec4f, 6&gt;;
+
+@compute @workgroup_size(64)
+fn cull(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x;
+  if (i &gt;= arrayLength(&amp;bounds)) { return; }
+  let s = bounds[i];
+  for (var p = 0u; p &lt; 6u; p++) {
+    if (dot(frustum[p].xyz, s.xyz) + frustum[p].w &lt; -s.w) { return; }  // 面の外なら描かない
+  }
+  let slot = atomicAdd(&amp;args.instanceCount, 1u);
+  visible[slot] = i;
+}</code></pre>
+<pre data-lang="js"><code>// 描く側：CPU は数を知らないまま、1回呼ぶだけ
+pass.drawIndexedIndirect(argsBuffer, 0);   // 頂点シェーダーは visible[instance_index] で物の番号を引く</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td>フレームバッファを切り替えて2回描く</td><td>1つのエンコーダーにパスを2つ並べる</td><td></td></tr><tr><td>効果を替えたら <code>useProgram</code> を替える</td><td>効果ごとのパイプラインを作り置きして切り替える</td><td></td></tr><tr><td><code>gl.POINTS</code> ＋ <code>gl_PointSize</code></td><td>点は常に1ピクセル。四角形をインスタンスで描く</td><td>大きさの指定が無い</td></tr><tr><td>CPU で粒子を動かし <code>bufferData</code></td><td>計算シェーダーでストレージバッファの中を直接動かす</td><td>CPU から送り直さない</td></tr><tr><td>TBN 行列（同じ考え方）</td><td>同じ。テクスチャとサンプラーをバインドグループで渡す</td><td></td></tr><tr><td><code>sampler2DShadow</code> で影</td><td><code>texture_depth_2d</code> ＋ <code>sampler_comparison</code> ＋ <code>textureSampleCompare</code></td><td></td></tr><tr><td>なし</td><td>計算シェーダー、<code>atomic</code>、<code>var&lt;workgroup&gt;</code>、storage texture、<code>drawIndirect</code> / <code>drawIndexedIndirect</code></td><td>WebGL2 には計算シェーダーが無い</td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) GPU で「計算だけ」ができる</strong><br>WebGL2 で GPU に計算させるには、「計算結果を色としてテクスチャに描く」という回り道が要った。WebGPU には計算シェーダーがあり、ストレージバッファを直接読み書きできる。粒子の移動、見えている物の選別、画像の加工を、描画と同じ装置の上で、CPU に戻さずに続けられる。</p>
+<p><strong>(2) 描く数を GPU が決められる</strong><br><code>drawIndexed(count, instances)</code> は、数を CPU が知っている必要がある。<code>drawIndexedIndirect</code> は、数をバッファから読む。計算シェーダーがそのバッファに「見えている物の数」を書けば、CPU は読み戻さずに描画を命令できる。読み戻しの待ち（第8章の <code>mapAsync</code>）が要らない。</p>
+<p><strong>(3) 点の大きさが無い</strong><br>WebGPU の <code>point-list</code> は、常に1ピクセルの点になる（<code>gl_PointSize</code> に当たるものが無い）。下で使う API の1つ Direct3D 12 に点の大きさの指定が無く、すべての環境で同じに動かせないため、と説明されることが多い。大きな粒子は、四角形（三角形2枚）をインスタンスで描き、頂点シェーダーでカメラの方へ向けて広げる。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<ul><li><strong>後処理のパイプラインは効果の数だけ作り置き</strong>：効果を切り替えるのは <code>setPipeline</code> 1回で済む。毎フレーム作り直すと、そのたびにシェーダーの変換が走る。</li><li><strong>後処理は「描くピクセル数」で効く</strong>：後処理はピクセルごとに1回走る。ぼかしのように1ピクセルで何回も読むものは、横と縦の2回に分ける。小さいテクスチャで描いてから広げる、という手もある。</li><li><strong>粒子は CPU に戻さない</strong>：CPU で動かすと、毎フレーム粒子の数だけ JS で計算し、全部を送り直す。計算シェーダーなら、データは GPU に置いたまま。描画は <code>draw(6, 粒子の数)</code> の1回。</li><li><strong>物が10万個なら、見えない物を描かない</strong>：視錐台（カメラに写る範囲）の外の物を描かないのが一番効く。CPU で10万個を判定すると JS が重い。計算シェーダーで判定し、<code>drawIndexedIndirect</code> で描けば、CPU の仕事は「判定を1回頼む」「描画を1回頼む」だけになる。形が何種類もあるなら、ジオメトリーごとに引数を用意し、その数だけ間接描画を呼ぶ。</li><li><strong>間接描画をまとめて1回にする機能</strong>：いくつもの間接描画を1回の呼び出しにまとめる「multi-draw-indirect」は、標準の仕様にはまだ入っていない。Chrome で実験的な機能として試されている段階。今使えるのは、間接描画を形の数だけ呼ぶ形。</li><li><strong>影は「光から見た深度」をもう1回描く</strong>：シャドウマップは場面をもう1回描くので、描画の数が倍になる。影を落とす物だけを描く、影の描き先の解像度を必要なだけにする、で抑える。</li></ul>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>複数のパス</strong>：1つのコマンドエンコーダーに描画パスを並べると、前のパスの描き先を、次のパスでテクスチャとして読める。テクスチャの <code>usage</code> に <code>RENDER_ATTACHMENT</code> と <code>TEXTURE_BINDING</code> を両方付ける。同じパスの中で、同じテクスチャの同じ部分（同じ mip・同じ層）を描き先と読み先の両方にはできない。</li><li><strong>画面を覆う三角形</strong>：<code>@builtin(vertex_index)</code> から3頂点の位置を計算すれば、頂点バッファ無しで <code>draw(3)</code> で画面を覆える。四角形2枚より頂点が少なく、継ぎ目も無い。</li><li><strong>粒子（インスタンスの四角形）</strong>：頂点バッファの <code>stepMode: 'instance'</code> で、粒子ごとの位置を1つずつ進める。四角形の角は <code>vertex_index</code> で決める。</li><li><strong>法線の絵</strong>：考え方は WebGL2 と同じ。法線の絵は色ではなくデータなので、<code>format</code> に <code>-srgb</code> の付かない形式（<code>rgba8unorm</code>）で読み込む。</li><li><strong>シャドウマップ</strong>：光から見た深度を <code>depth32float</code> などに描く。本番のパスで <code>texture_depth_2d</code> と <code>sampler_comparison</code> を使い、<code>textureSampleCompare</code> で「影の中か」を比べる。WebGPU の深度は 0〜1 なので、WebGL2 の「-1〜1 を 0〜1 に直す」変換のうち、深度の部分は要らない。</li><li><strong>計算シェーダー</strong>：<code>device.createComputePipeline</code> で作る。<code>pass = encoder.beginComputePass()</code> → <code>setPipeline</code> → <code>setBindGroup</code> → <code>dispatchWorkgroups(n)</code>。1グループの人数は <code>@workgroup_size</code> で決める。人数の上限は既定で 256（<code>maxComputeInvocationsPerWorkgroup</code>）。</li><li><strong>間接描画</strong>：引数のバッファは <code>GPUBufferUsage.INDIRECT</code> を付けて作る。計算シェーダーから書くなら <code>STORAGE</code> も付ける。<code>drawIndexedIndirect</code> の引数は5つの数（<code>indexCount</code>・<code>instanceCount</code>・<code>firstIndex</code>・<code>baseVertex</code>・<code>firstInstance</code>）。<code>firstInstance</code> を 0 以外にするには <code>indirect-first-instance</code> の機能を宣言する。</li><li><strong>atomic</strong>：たくさんのスレッドが同じ数を同時に足すときに使う（<code>atomicAdd</code>）。<code>atomic&lt;u32&gt;</code> か <code>atomic&lt;i32&gt;</code> だけで、ストレージか workgroup の変数にしか置けない。</li><li><strong><code>var&lt;workgroup&gt;</code></strong>：同じグループのスレッドだけで共有する速いメモリ。書いた後に <code>workgroupBarrier()</code> でそろえてから読む。大きさの上限は既定で 16KB（<code>maxComputeWorkgroupStorageSize</code>）。ぼかしのように近所のピクセルを何度も読む処理で、読み込みを減らすのに使う。</li><li><strong>storage texture</strong>：計算シェーダーからテクスチャに直接書く（<code>texture_storage_2d&lt;rgba8unorm, write&gt;</code>）。後処理を計算シェーダーでやるときに使う。</li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong>画面の形式は storage texture にできないことがある</strong>：<code>getPreferredCanvasFormat()</code> が <code>bgra8unorm</code> を返す端末では、そのままでは storage texture に使えない（<code>bgra8unorm-storage</code> の機能が要る）。計算シェーダーで書くのは <code>rgba8unorm</code> などの別のテクスチャにして、最後に描画パスで画面に写す。</li><li><strong>テクスチャの上下</strong>：WebGPU のテクスチャ座標は左上が原点。WebGL 向けに作った四角形の UV をそのまま使うと、上下が逆になる。</li><li><strong>atomic の型は構造体ごと決まる</strong>：<code>atomic&lt;u32&gt;</code> を含むバッファは <code>read_write</code> で宣言する。CPU から 0 に戻すのは <code>writeBuffer</code> か <code>clearBuffer</code> で、毎フレーム判定の前に行う。</li><li><strong>dispatch の数は切り上げ</strong>：物の数を <code>@workgroup_size</code> で割り、切り上げる。余ったスレッドは、シェーダーの先頭で <code>if (i &gt;= 数) { return; }</code> で抜けさせる。</li><li><strong>加算の粒子は深度を書かない</strong>：深度を書くと、後ろの粒子が前の粒子の四角形に隠れる。<code>depthWriteEnabled: false</code> にする（2024年の <code>10_2_2</code> はこうしている）。</li><li><strong>シャドウマップの UV</strong>：光の空間の xy（-1〜1）を UV（0〜1）に直すとき、y は反転する（<code>uv = vec2(x * 0.5 + 0.5, -y * 0.5 + 0.5)</code>）。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<ul><li><strong><code>10_1/ch10_01_post-process.html</code> が毎フレーム全部作り直している</strong>：<code>draw()</code> が毎フレーム次をしている。<ul><li>後処理用のテクスチャを <code>createTexture</code> する</li><li><code>setupPostProcess</code> を呼ぶ。この中では毎回、シェーダーのファイルを <code>fetch</code> して <code>createShaderModule</code> し、バインドグループのレイアウト・uniform バッファ・バインドグループ・パイプライン・四角形の頂点バッファを全部作っている</li></ul></li></ul>
+<p>  ネットワークの読み込みとシェーダーの変換が、毎フレーム走っている形。しかも <code>draw</code> が <code>async</code> で中に <code>await</code> があるので、前のフレームが終わる前に次のフレームが始まりうる。<br>  WebGL2 版は、効果を選んだときだけ <code>configureShader</code> でシェーダーを替えている。WebGPU 版は次のように直したい。</p>
+<ul><li>効果ごとのパイプラインを最初に作り置きする</li><li>テクスチャはリサイズのときだけ作り直す</li><li>毎フレームは <code>time</code> の uniform を <code>writeBuffer</code> するだけにする</li></ul>
+<p>  第9章の「パイプラインのキャッシュ」の一番分かりやすい悪い例。</p>
+<ul><li><strong><code>10_4/ch10_04_ray-tracing.html</code> も毎フレーム作っている</strong>：uniform バッファ・バインドグループ・四角形の頂点バッファを毎フレーム作り、<code>destroy()</code> していない。GC 任せになり、GPU のメモリが解放されるのが遅れる。作るのは1回にして、毎フレームは時刻を <code>writeBuffer</code> するだけにする。</li><li><strong><code>10_2/10_2_1</code>（点の粒子）</strong>：<code>topology: 'point-list'</code> なので、粒子は1ピクセルの点にしかならない。WebGL2 版の <code>gl_PointSize</code> の大きさは再現できていない。<code>10_2_2</code> で四角形をインスタンスで描く形に直していて、こちらが正しい置き換え。</li><li><strong><code>10_2/10_2_2</code>（テクスチャの粒子）</strong>：粒子の移動は CPU で計算し、毎フレーム <code>writeBuffer</code> で全部送っている。計算シェーダーに移せば、送り直しが無くなる。</li><li><strong>WebGL2 版の粒子（<code>ch10_02</code>）</strong>：毎フレーム更新するのに <code>gl.bufferData(..., gl.STATIC_DRAW)</code> を呼んでいる。毎回バッファを作り直すことになる。<code>DYNAMIC_DRAW</code> で作って <code>bufferSubData</code> で中身だけ替えるのが本来の形。</li><li><strong><code>10_1</code> のぼかし（<code>blurFragmentShader.wgsl</code>）</strong>：<code>1.0 - texcoord.y</code> で上下を反転している。四角形の UV が WebGL の向きのままだから。画面を覆う三角形に変え、UV を WebGPU の向きで作れば反転は要らない。</li><li><strong>書いていないもの</strong>：シャドウマップ、計算シェーダー、間接描画は、2024年のコードには無い（本の範囲外）。wno.jp/webgpu の見本で補う。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/multiple-passes" target="_blank" rel="noopener">wno.jp/webgpu 複数のパス</a></li><li><a href="https://wno.jp/webgpu/particles" target="_blank" rel="noopener">wno.jp/webgpu 粒子</a></li><li><a href="https://wno.jp/webgpu/normal-map" target="_blank" rel="noopener">wno.jp/webgpu 法線の絵</a></li><li><a href="https://wno.jp/webgpu/shadow-map" target="_blank" rel="noopener">wno.jp/webgpu シャドウマップ</a></li><li><a href="https://wno.jp/webgpu/compute-basics" target="_blank" rel="noopener">wno.jp/webgpu 計算シェーダー</a></li><li><a href="https://wno.jp/webgpu/indirect-draw" target="_blank" rel="noopener">wno.jp/webgpu drawIndirect</a></li><li><a href="https://wno.jp/webgpu/game-of-life" target="_blank" rel="noopener">wno.jp/webgpu ライフゲーム</a></li><li><a href="https://wno.jp/webgpu/atomics" target="_blank" rel="noopener">wno.jp/webgpu atomicAdd</a></li><li><a href="https://wno.jp/webgpu/workgroup-memory" target="_blank" rel="noopener">wno.jp/webgpu var&amp;lt;workgroup&amp;gt;</a></li><li><a href="https://wno.jp/webgpu/storage-texture" target="_blank" rel="noopener">wno.jp/webgpu storage texture</a></li><li>wno.jp/webgpu 計算シェーダーで見えない物を省く（記事予定）</li><li>wno.jp/webgl gl_PointSize と点の粒子（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/#dom-gpurendercommandsmixin-drawindexedindirect" target="_blank" rel="noopener">WebGPU 仕様 drawIndexedIndirect</a></li><li><a href="https://www.w3.org/TR/WGSL/#atomic-builtin-functions" target="_blank" rel="noopener">WGSL 仕様 アトミック</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createComputePipeline" target="_blank" rel="noopener">MDN GPUDevice.createComputePipeline()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUComputePassEncoder/dispatchWorkgroups" target="_blank" rel="noopener">MDN GPUComputePassEncoder.dispatchWorkgroups()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/drawIndexedIndirect" target="_blank" rel="noopener">MDN GPURenderPassEncoder.drawIndexedIndirect()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createSampler" target="_blank" rel="noopener">MDN GPUDevice.createSampler()</a>（比較サンプラー <code>compare</code>）</li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/bufferSubData" target="_blank" rel="noopener">MDN WebGL2RenderingContext.bufferSubData()</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>応用の章で扱った計算シェーダー・複数のパス・影は、大規模な CAD データを速く描く仕組みの中心にもなる。ここでは「描かない物を GPU に選ばせる」「重い効果は止まったときだけ」「読み込みで画面を止めない」の3つの向きでまとめる。</p>
+<h3>GPU 駆動の描画（計算シェーダーでカリング → 間接描画）</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側。部品ごとの見える／見えないの判定と、描画の命令を出す仕事を GPU に移す</li><li><strong>WebGL2 では</strong>：計算シェーダーも間接描画も無い。見える部品の判定は CPU で行い、拡張 <code>WEBGL_multi_draw</code> があれば、複数の描画を1回の呼び出しにまとめられる（中身の数は CPU が渡す）</li><li><strong>WebGPU では</strong>：部品の箱（バウンディングボックス）を storage バッファに入れ、計算シェーダーで視錐台と比べ、見える物だけを並べ直して、描画の引数（<code>indexCount</code>・<code>instanceCount</code> など5つの32ビット整数。<code>baseVertex</code> だけ符号付き）を書く。それを <code>drawIndexedIndirect</code> で描く。引数の <code>firstInstance</code> に 0 以外を使うなら機能 <code>'indirect-first-instance'</code> が要る。1回の呼び出しで多数の間接描画を出す multi-draw-indirect は標準の仕様に無く、Chrome では実験中の機能（フラグの裏）</li><li><strong>大規模 CAD での効きどころ</strong>：同じ部品（ボルトなど）を種類ごとにインスタンスで描く形と組み合わせると、部品が数十万でも、CPU が出す命令は部品の種類の数程度に収まる</li><li><strong>注意</strong>：multi-draw-indirect が使えない今は、間接描画1回につき命令1回。種類が多いと、その数だけ <code>drawIndexedIndirect</code> を呼ぶことになる</li></ul>
+<h3>遮蔽カリング（隠れている部品を描かない）</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（頂点とピクセル）。CAD の組立品は内部の部品が外装に隠れていることが多く、描く量が大きく減る</li><li><strong>WebGL2 では</strong>：クエリ <code>gl.ANY_SAMPLES_PASSED</code>（または <code>ANY_SAMPLES_PASSED_CONSERVATIVE</code>）で、部品の箱を描いて1ピクセルでも見えたかを調べる。結果は、ブラウザに制御を返した後でないと届かない（同じフレームの中では読めない）</li><li><strong>WebGPU では</strong>：描画パスの <code>occlusionQuerySet</code> に <code>type: 'occlusion'</code> のクエリの集まりを渡し、<code>beginOcclusionQuery(i)</code> 〜 <code>endOcclusionQuery()</code> で囲んで描く。<code>resolveQuerySet</code> → <code>copyBufferToBuffer</code>（読み出し用のバッファへ）→ <code>mapAsync</code> で読み、0 なら隠れている。計算シェーダーで、前のフレームの深度を縮小した段々の絵（Hi-Z）と箱を比べて判定する方法もある</li><li><strong>大規模 CAD での効きどころ</strong>：外装に囲まれた機械や建物の設備など、隠れた部品が多いデータで効く</li><li><strong>注意</strong>：結果は1フレーム以上遅れて使うので、急に回したときに、さっきまで隠れていた部品が一瞬欠けることがある。見え始めた物は、判定を待たずに描くなどの工夫が要る</li></ul>
+<h3>後処理は軽く、重い効果は止まったときだけ</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側のピクセルの計算</li><li><strong>WebGL2 では</strong>：後処理用のフレームバッファを画面より小さく作り、その大きさで計算してから引き伸ばす</li><li><strong>WebGPU では</strong>：後処理用のテクスチャを小さく作る。カメラが止まったら、SSAO（隙間を暗くする効果）などの重い効果を足して描き直す</li><li><strong>大規模 CAD での効きどころ</strong>：回転中はとにかく滑らかさを優先し、止まったら質を上げる、という切り替えが自然に受け入れられる</li><li><strong>注意</strong>：止まった直後に重い1フレームが入るので、その間に操作されても引っかからないよう、描き直しを途中で打ち切れる作りにしておく</li></ul>
+<h3>影は動かないなら一度だけ作る</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側。影を作るパス（光から全部品を描くパス）を毎フレーム描かずに済む</li><li><strong>WebGL2 では</strong>：影の深度テクスチャを、光か部品が動いたときだけ描き直す</li><li><strong>WebGPU では</strong>：同じ。影のパスを毎フレームのエンコーダーに入れるかどうかを、変更の有無で決める</li><li><strong>大規模 CAD での効きどころ</strong>：組立データは光も部品もほぼ止まっているので、全部品を2回描く費用がほぼ無くなる</li><li><strong>注意</strong>：部品を動かす操作（分解表示など）の間は、描き直しが要る</li></ul>
+<h3>読み込みで画面を止めない</h3>
+<ul><li><strong>何が速くなるか</strong>：読み込み。最初の表示までの時間と、読み込み中のカクつき</li><li><strong>WebGL2 では</strong>：ファイルの解析を Web Worker で行い、できた頂点の <code>ArrayBuffer</code> を Transferable として渡す（コピーせずに持ち主を移す）。メインスレッドは <code>gl.bufferData</code> で GPU に送るだけにする</li><li><strong>WebGPU では</strong>：同じく Worker で解析し、<code>device.queue.writeBuffer</code>、または <code>mappedAtCreation: true</code> で作ったバッファに書き込んで送る</li><li><strong>大規模 CAD での効きどころ</strong>：大きい部品・近い部品から順に読んで先に表示し、細かい部品は後から足す。データを範囲で区切って（タイル）、見えている範囲から読む</li><li><strong>注意</strong>：部品を1つずつ GPU に送ると、送る回数そのものが重くなる。ある程度まとめて送る</li></ul>
+<p><strong>この節の出典</strong></p>
+<ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/drawIndexedIndirect" target="_blank" rel="noopener">MDN GPURenderPassEncoder.drawIndexedIndirect()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/beginOcclusionQuery" target="_blank" rel="noopener">MDN GPURenderPassEncoder.beginOcclusionQuery()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/beginQuery" target="_blank" rel="noopener">MDN WebGL2RenderingContext.beginQuery()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WEBGL_multi_draw" target="_blank" rel="noopener">MDN WEBGL_multi_draw</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects" target="_blank" rel="noopener">MDN Transferable objects</a></li><li><a href="https://registry.khronos.org/webgl/specs/latest/2.0/" target="_blank" rel="noopener">WebGL 2.0 仕様（クエリの結果が届く時期）</a></li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=ro4bDXcISms" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/ro4bDXcISms/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=ro4bDXcISms" target="_blank" rel="noopener">WebGL 2: Transform Feedback</a><span class="vm">Andrew Adamson・28分・2022年</span><p>頂点シェーダーの計算結果をバッファへ書き戻す。書き方、バッファの扱い、<code>fenceSync</code>。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=47bgA5TQwmc" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/47bgA5TQwmc/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=47bgA5TQwmc" target="_blank" rel="noopener">WebGPU Compute Shaders Crash Course</a><span class="vm">arya 3d・20分・2024年</span><p>ストレージバッファ、作業グループの大きさ、<code>dispatchWorkgroups</code>。題材は行列計算で、描画の話ではない。</p></div></li><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=YS_t3FtnQXw" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/YS_t3FtnQXw/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=YS_t3FtnQXw" target="_blank" rel="noopener">Speaking your GPU's Language! | Indirect Rendering</a><span class="vm">Aurailus・16分</span><p>Vulkan と C++ の動画。描画命令の手間、インスタンス描画、間接描画の順に説明していて、考え方は WebGPU でも同じ。</p></div></li></ul>
+</section>
+<section id="qa"><h2>質問への答え</h2>
+<p>（章を読みながら出た質問と答えを、ここに足していく）</p>
+</section>
+<nav class="bottom"><a href="../ch09/index.html">← 第9章</a><a href="../plan.html">計画</a><span></span></nav>
+</div>
+</html>

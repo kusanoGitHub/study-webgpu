@@ -86,7 +86,7 @@ WebGL2 では、同じプログラムのまま `gl.TRIANGLES` と `gl.LINES` を
 - **パイプラインを作るのは重い**：シェーダーの変換を含むので時間がかかる。描画ループの中で作ると、その瞬間に画面が止まる。起動時に作り、`Map` などに「設定の組み合わせ → パイプライン」でしまっておく（キャッシュ）。
 - **`createRenderPipelineAsync` を使う**：同期版の `createRenderPipeline` は、変換が済むまで後の処理を待たせることがある。非同期版なら、作っている間も画面を動かし続けられる。模型を読み込みながらパイプラインを用意する、という使い方ができる。
 - **描く順を並べ替える**：`setPipeline` は一般に切り替えの中で一番高くつく。同じパイプラインの物をまとめて描き、その中で同じバインドグループ（第3章）の物をまとめ、最後にバッファを差し替える。「パイプライン → バインドグループ → バッファ」の順で並べると、高い切り替えが一番少なくなる。
-- **物が10万個あったら**：1個ずつ `setVertexBuffer` → `drawIndexed` を10万回呼ぶと、GPU より先に CPU（命令を録る側）が追いつかなくなる。対策は、(a) 頂点と番号を少数の大きなバッファにまとめ、`drawIndexed` の `firstIndex` と `baseVertex` で部品を指すこと、(b) 同じ形はインスタンス描画にまとめること（第5章）、(c) 形が違っても1つに結合して1回で描くこと。
+- **物が10万個あったら**：1個ずつ `setVertexBuffer` → `drawIndexed` を10万回呼ぶと、GPU より先に CPU（命令を録る側）が追いつかなくなる。対策は、(a) 頂点と番号を少数の大きなバッファにまとめ、`drawIndexed` の `firstIndex` と `baseVertex` で部品を指すこと、(b) 同じジオメトリーはインスタンス描画にまとめること（第5章）、(c) 形が違っても1つに結合して1回で描くこと。
 - **パイプラインの数を増やしすぎない**：組み合わせ（シェーダーの種類 × 形 × ブレンド × 裏面…）をそのまま全部作ると数が膨らみ、切り替えも増える。色や透明度のような「値」はパイプラインではなくバッファで渡し、パイプラインは本当に描き方が違う物だけに分ける。
 
 ## 6. この章で扱う WebGPU 独自の機能
@@ -144,7 +144,7 @@ WebGL2 では、同じプログラムのまま `gl.TRIANGLES` と `gl.LINES` を
 
 第2章は「頂点を GPU に渡して描く」章。描画を速くする施策の多くはここに集まる。描く命令の回数を減らす、頂点データを小さくする、切り替えを減らす、の3つが軸になる。
 
-### 同じ材質の部品をまとめて1つにする（ジオメトリの結合）
+### 同じマテリアルの部品をまとめて1つにする（ジオメトリの結合）
 - **何が速くなるか**：CPU 側（描く命令の回数と、そのたびのブラウザの検証）
 - **WebGL2 では**：同じシェーダー・同じ色の部品の頂点を1本のバッファにまとめ、`drawElements` 1回で描く。部品ごとの行列は、結合するときに頂点へ掛けておく
 - **WebGPU では**：同じ。1本の頂点バッファと番号のバッファにまとめ、`drawIndexed` 1回で描く
@@ -205,6 +205,17 @@ WebGL2 では、同じプログラムのまま `gl.TRIANGLES` と `gl.LINES` を
 - [Khronos KHR_parallel_shader_compile](https://registry.khronos.org/webgl/extensions/KHR_parallel_shader_compile/)
 - [WebGL 2.0 仕様](https://registry.khronos.org/webgl/specs/latest/2.0/)（番号の最大値が常に区切りになる決まり）
 - [WebGPU 仕様](https://www.w3.org/TR/webgpu/)（頂点の形式の一覧、線と点のパイプラインでは `depthBias` が 0）
+
+## 11. 動画
+
+すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。
+
+### WebGL2
+- [WebGL 2: Vertex Array Objects](https://www.youtube.com/watch?v=R2Y6vb3z_Hw)（Andrew Adamson・11分・2022年）：VAO が何を覚えているか、使う関数は5つだけ、という説明。
+
+### WebGPU
+- [The Rendering Pipeline – WebGPU Triangle Tutorial 6](https://www.youtube.com/watch?v=ynC-EaL3bp8)（Carmen's Graphics Blog・9分・2023年）：`createRenderPipeline` に渡す項目（layout・vertex・fragment・primitive）を1つずつ説明する。
+- [WebGPU (52): Create Different Objects using Different Pipelines](https://www.youtube.com/watch?v=1p1Ba2wXOvw)（Dr. Xu・14分・2022年）：立方体用と球用に、パイプラインとバインドグループを2組作り、1つのレンダーパスで順に描く。入口向けで、種類が増えたときの並べ方の話は無い。2022年の動画なので、シェーダーの書き方が今と違う所がありうる。
 
 ---
 

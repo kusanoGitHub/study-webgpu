@@ -133,7 +133,7 @@ WebGL2 の本のやり方は「番号を色に変えて描き、読んだ色か�
 
 ### GPU ピッキングと CPU のレイ判定を使い分ける
 - **何が速くなるか**：選ぶときの待ち時間。GPU ピッキングは判定の手間が部品数に左右されにくい（ただし ID を描くパスは普段の描画と同じく部品数に応じて重くなる）。CPU のレイ判定は GPU との受け渡しが無い
-- **WebGL2 では**：部品の ID を色として別のテクスチャに描き、クリック位置の1ピクセルを読む。CPU 側はレイと、部品を入れ子の箱にまとめた木（BVH）で判定する
+- **WebGL2 では**：部品の ID を色として別のテクスチャに描き、クリック位置の1ピクセルを読む。CPU 側はレイと、部品を入れ子の箱にまとめたツリー（BVH）で判定する
 - **WebGPU では**：ID を `r32uint` のテクスチャに描き、1ピクセルを読む。CPU 側は WebGL2 と同じ
 - **大規模 CAD での効きどころ**：見えている物を正確に選ぶなら GPU（重なりを深度テストが解く）。マウスを動かすたびの「乗っている物の強調」のように回数が多いなら、BVH を作っておいて CPU で判定すると、GPU を待たずに済む
 - **注意**：BVH は作るのに時間とメモリが要るので、読み込み時に Web Worker で作っておく
@@ -154,8 +154,8 @@ WebGL2 の本のやり方は「番号を色に変えて描き、読んだ色か�
 
 ### 選択ハイライトは「全部描き直し」にしない
 - **何が速くなるか**：CPU 側（データの作り直しや送り直しが減る）と GPU 側
-- **WebGL2 では**：材質の表（uniform の配列か小さなテクスチャ）の1項目だけを書き換える。輪郭線はステンシルに選んだ物を描き、少し太らせて描いたものを、ステンシルの外側にだけ塗る
-- **WebGPU では**：storage バッファの材質の表のうち、選んだ部品の1項目を `writeBuffer` で書き換える。輪郭線は、選んだ物だけを別のパスで描くか、ステンシルで描く
+- **WebGL2 では**：マテリアルの表（uniform の配列か小さなテクスチャ）の1項目だけを書き換える。輪郭線はステンシルに選んだ物を描き、少し太らせて描いたものを、ステンシルの外側にだけ塗る
+- **WebGPU では**：storage バッファのマテリアルの表のうち、選んだ部品の1項目を `writeBuffer` で書き換える。輪郭線は、選んだ物だけを別のパスで描くか、ステンシルで描く
 - **大規模 CAD での効きどころ**：選択のたびに頂点の色を全部書き直したり、結合したジオメトリを組み直したりすると、部品が多いほど遅くなる。表の1項目なら部品数に関係なく一瞬で済む
 - **注意**：輪郭線のパスは、選んだ物の数だけ描く量が増える。大量に選んだときは、色だけで表すなどの切り替えを用意する
 
@@ -164,6 +164,16 @@ WebGL2 の本のやり方は「番号を色に変えて描き、読んだ色か�
 - [MDN WebGL2RenderingContext.fenceSync()](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/fenceSync)
 - [MDN WebGL2RenderingContext.getBufferSubData()](https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/getBufferSubData)
 - [MDN GPUBuffer.mapAsync()](https://developer.mozilla.org/en-US/docs/Web/API/GPUBuffer/mapAsync)
+
+## 11. 動画
+
+すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。WebGPU でピッキングを扱う動画は見つからなかった。
+
+### WebGL2
+- [WebGL 2: Object Picking（framebuffer object technique 2）](https://www.youtube.com/watch?v=9uG0W7659lA)（Andrew Adamson・19分・2024年）：物の番号を整数のテクスチャに描いて `readPixels` で読む。さらに PBO と `fenceSync` で、画面を止めずに結果を受け取る所まで実装する。10 節の「止まらない読み出し」と重なる。
+
+### WebGPU
+- 見つからなかった
 
 ---
 

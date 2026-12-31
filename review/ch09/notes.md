@@ -15,7 +15,7 @@ WebGPU に置き換えるときの主題は「1フレームをどう組み立て
 3. 光は4つ。位置・拡散色・鏡面色を配列の uniform で1回送る
 4. 毎フレーム `scene.traverse` で全部品をたどり、部品ごとに次をする
    - 行列の uniform を送る
-   - 材質の uniform（`uKa`・`uKd`・`uKs`・`uNs`・`uD`・`uIllum`）を送る
+   - マテリアルの uniform（`uKa`・`uKd`・`uKs`・`uNs`・`uD`・`uIllum`）を送る
    - `bindVertexArray` で頂点をつなぐ
    - `drawElements` で描く（ワイヤーフレームなら `gl.LINES`）
 5. 操作パネル（dat.GUI）で、車種・光の色・部品の色を変える
@@ -25,7 +25,7 @@ WebGPU に置き換えるときの主題は「1フレームをどう組み立て
 ```js
 // ── 最初に1回 ──
 const frameLayout    = device.createBindGroupLayout({ /* group 0：カメラ・光 */ });
-const materialLayout = device.createBindGroupLayout({ /* group 1：材質 */ });
+const materialLayout = device.createBindGroupLayout({ /* group 1：マテリアル */ });
 const objectLayout   = device.createBindGroupLayout({ /* group 2：物の行列（dynamic offset） */ });
 const layout = device.createPipelineLayout({ bindGroupLayouts: [frameLayout, materialLayout, objectLayout] });
 
@@ -46,7 +46,7 @@ const pass = encoder.beginRenderPass({
   depthStencilAttachment: { /* sampleCount 4 の深度 */ },
 });
 pass.setBindGroup(0, frameGroup);                        // 1回
-for (const batch of sortedDraws) {                       // pipeline → 材質 → 頂点 の順に並べ替え済み
+for (const batch of sortedDraws) {                       // pipeline → マテリアル → 頂点 の順に並べ替え済み
   if (batch.pipeline !== current.pipeline) pass.setPipeline(batch.pipeline);
   if (batch.material !== current.material) pass.setBindGroup(1, batch.material);
   pass.setBindGroup(2, objectGroup, [batch.offset]);
@@ -74,7 +74,7 @@ WebGL2 では、`useProgram` や `enable(BLEND)` をいつ呼んでも、エラ�
 **(2) uniform は「値を送る」から「バッファを差し込む」へ**
 WebGL2 は `gl.uniform*` で値を1つずつ送る。WebGPU は値をバッファに書き、バッファをバインドグループに束ねて、描く前に差し込む。差し込みはグループ単位なので、変わる頻度で分けると差し込む回数が減る。
 - group 0：フレームごと（カメラ・光）
-- group 1：材質ごと
+- group 1：マテリアルごと
 - group 2：物ごと
 
 **(3) アンチエイリアスは自分で組む**
@@ -91,13 +91,13 @@ WebGL2 は属性 `antialias: true` で、画面のバッファが自動で多重
 物の数を N とすると、毎フレームの CPU の仕事は「N × 1回の描画に必要な命令の数」で決まる。減らす方向は2つ。
 
 **1回あたりの命令を減らす**
-- **並べ替え**：パイプライン → 材質のバインドグループ → 頂点バッファ、の順にキーを作って並べ替える。同じパイプラインの物が続けば、`setPipeline` は種類の数だけで済む。半透明の物だけは見た目の正しさのために「奥から手前」の順にする。これは速さのためではない。
+- **並べ替え**：パイプライン → マテリアルのバインドグループ → 頂点バッファ、の順にキーを作って並べ替える。同じパイプラインの物が続けば、`setPipeline` は種類の数だけで済む。半透明の物だけは見た目の正しさのために「奥から手前」の順にする。これは速さのためではない。
 - **更新頻度で分ける**：カメラと光は group 0 に入れ、フレームに1回だけ差し込む。物ごとに毎回送り直さない。
 - **物ごとの行列は1本のバッファにまとめる**：物ごとにバッファを作らず、1本の大きなバッファに並べる。ずらし位置（dynamic offset）で指すか、ストレージバッファにして `instance_index` で引く。書き込みも `writeBuffer` 1回で済む。dynamic offset は 256 バイト（`minUniformBufferOffsetAlignment` の既定値）の倍数にそろえる。
 - **毎フレーム作らない**：バッファ・バインドグループ・パイプライン・シェーダーは最初に作る。毎フレーム作るのは、コマンドエンコーダーと描画パスだけ。
 
 **命令の数そのものを減らす**
-- **同じ形はインスタンスで**：同じ形の物は `drawIndexed(count, instanceCount)` の1回にまとめる（第5章）。
+- **同じジオメトリーはインスタンスで**：同じジオメトリーの物は `drawIndexed(count, instanceCount)` の1回にまとめる（第5章）。
 - **render bundle**：変わらない描画の列を一度録っておき、毎フレーム `executeBundles` で再生する。JS で命令を組み立て直す手間と、検証の手間が減る。中で使うバッファの中身は書き換えてよいので、カメラが動いても録り直さずに済む。
 - **GPU に選ばせる**：見えている物の選別まで GPU に任せる（第10章の間接描画）。
 
@@ -131,7 +131,7 @@ WebGL2 は属性 `antialias: true` で、画面のバッファが自動で多重
 - **描画ループ（`draw`）**：部品ごとに `setPipeline`・`setBindGroup`・`setVertexBuffer`・`setIndexBuffer`・`drawIndexed` を全部呼んでいる。ほとんどの部品は三角形のパイプラインなのに、毎回 `setPipeline` している。直し方は次の3つ。
   1. 部品を「パイプライン → 頂点」の順に並べ替える
   2. 直前と同じなら `setPipeline` を呼ばない
-  3. 部品の行列は全部同じ（車全体で1つの `modelViewMatrix`）なので、group 0 に1回だけ入れる。部品ごとに差し込むのは材質だけにする
+  3. 部品の行列は全部同じ（車全体で1つの `modelViewMatrix`）なので、group 0 に1回だけ入れる。部品ごとに差し込むのはマテリアルだけにする
 - **`updateUniforms`**：毎フレーム、部品ごとに次の3つをしている。150 部品の車なら毎フレーム 150 個のバインドグループが作られては捨てられる。
   - `new Float32Array` を作る
   - `writeBuffer` で書く
@@ -186,7 +186,7 @@ WebGL2 は属性 `antialias: true` で、画面のバッファが自動で多重
 ### 1フレームの組み立てを整える
 - **何が速くなるか**：CPU 側。命令の数と、毎フレーム作り直す物が減る
 - **WebGL2 では**：プログラム・VAO・テクスチャの切り替えが少なくなる順に並べ替える。uniform は変わった時だけ送る。UBO（uniform ブロック）でまとめて送る
-- **WebGPU では**：パイプラインとバインドグループは起動時に作ってキャッシュし、毎フレームは作らない。描く順をパイプライン → バインドグループ → バッファで並べる。バインドグループは更新の頻度で分ける（group 0＝フレームごと、1＝材質ごと、2＝物ごと）。`queue.submit` は1フレームに1回程度。中身が変わらない描画の列は render bundle にして再生する
+- **WebGPU では**：パイプラインとバインドグループは起動時に作ってキャッシュし、毎フレームは作らない。描く順をパイプライン → バインドグループ → バッファで並べる。バインドグループは更新の頻度で分ける（group 0＝フレームごと、1＝マテリアルごと、2＝物ごと）。`queue.submit` は1フレームに1回程度。中身が変わらない描画の列は render bundle にして再生する
 - **大規模 CAD での効きどころ**：部品の数だけ毎フレーム何かを作ると、それだけで1フレームの時間を使い切る。カメラが動くだけなら、毎フレーム書き換えるのは group 0 のカメラの行列だけで済む作りにする
 - **注意**：並べ替え自体にも CPU の時間がかかる。部品が変わらない間は、並べ替えた結果を使い回す
 
@@ -202,6 +202,16 @@ WebGL2 は属性 `antialias: true` で、画面のバッファが自動で多重
 - [Khronos：EXT_disjoint_timer_query_webgl2](https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/)
 - [Spector.js](https://spector.babylonjs.com/)
 - [WebGPU Inspector（GitHub）](https://github.com/brendan-duncan/webgpu_inspector)
+
+## 11. 動画
+
+すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。パイプラインを止まらずに作る方法と render bundle は、第1章に挙げた Brandon Jones さんの講義の後半（WebGPU tips）にある。
+
+### WebGL2
+- [WebGL2: Multisample anti-aliasing（framebuffer object technique 4）](https://www.youtube.com/watch?v=fAERZC4PjnI)（Andrew Adamson・20分）：自前の描き先で MSAA を使う。マルチサンプルのレンダーバッファに描き、`blitFramebuffer` でテクスチャへ写す。MSAA が効かない場面の話もある。
+
+### WebGPU
+- [WebGPU (56): Anti-Aliasing: MSAA](https://www.youtube.com/watch?v=lQdNdLEUB4M)（Dr. Xu・18分・2022年）：サンプル数 4 のテクスチャに描き、`resolveTarget` で画面へ写す。コードを貼りながら進む形式で、2022年のコード。
 
 ---
 

@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3段の構造をコードにする</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* 図解の1枚もの。色は plan.html と同じ。段1=保持（緑）、段2=描画用のデータ（黄）、段3=命令（青）で見分ける */
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --s1: #1f7a4d; --s1-soft: #e6f4ec; --s2: #8a6400; --s2-soft: #fbf3d9; --s3: #2d58cc; --s3-soft: #eaf0fd;
+  --hit: #e0352b; --hit-soft: #fde4e1;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    --s1: #6fcf9b; --s1-soft: #14261d; --s2: #e3c15a; --s2-soft: #2a2412; --s3: #86a2ff; --s3-soft: #18203a;
+    --hit: #ff7a70; --hit-soft: #3a1b18;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+  --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+  --s1: #6fcf9b; --s1-soft: #14261d; --s2: #e3c15a; --s2-soft: #2a2412; --s3: #86a2ff; --s3-soft: #18203a;
+  --hit: #ff7a70; --hit-soft: #3a1b18;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.8; padding: 32px 16px 72px; }
+.wrap { max-width: 1080px; margin-inline: auto; display: grid; gap: 44px; }
+h1, h2, h3 { line-height: 1.35; margin: 0; text-wrap: balance; }
+h1 { font-size: 28px; }
+h2 { font-size: 20px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 16px; }
+p { margin: 0; }
+a { color: var(--gpu); }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+section { display: grid; gap: 16px; min-width: 0; }
+.lead { color: var(--muted); max-width: 48em; }
+.nav { font-size: 13px; color: var(--muted); }
+.note { font-size: 13px; color: var(--muted); }
+ul { margin: 0; padding-left: 1.3em; }
+
+/* 3段の図 */
+.stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; align-items: start; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--c); border-radius: 10px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.stage.s1 { --c: var(--s1); --soft: var(--s1-soft); } .stage.s2 { --c: var(--s2); --soft: var(--s2-soft); } .stage.s3 { --c: var(--s3); --soft: var(--s3-soft); }
+.stage .tag { font-family: var(--font-code); font-size: 12px; font-weight: 600; color: var(--c); }
+.stage .what { font-size: 13px; color: var(--muted); }
+.stage .say { font-size: 13px; background: var(--soft); border-radius: 8px; padding: 8px 10px; min-height: 4.2em; }
+.tree, .cmds { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.tree ul { list-style: none; margin: 0; padding-left: 18px; border-left: 2px solid var(--line); margin-left: 8px; }
+.tree span, .cmds span { display: inline-block; padding: 1px 8px; border-radius: 6px; border: 1px solid transparent; transition: background .2s, border-color .2s; }
+.tree small { color: var(--muted); font-family: var(--font-code); font-size: 11px; }
+.cmds li { padding: 1px 0; }
+.cmds .set { font-weight: 700; color: var(--c); margin-top: 6px; }
+.cmds .draw { padding-left: 16px; font-family: var(--font-code); font-size: 12.5px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; transition: background .2s; }
+th { background: var(--bg); font-weight: 700; white-space: nowrap; }
+.rows td, .rows th { white-space: nowrap; font-size: 12px; padding: 4px 5px; }
+.hit { background: var(--hit-soft) !important; border-color: var(--hit) !important; outline: 0; }
+td.hit { box-shadow: inset 0 0 0 1.5px var(--hit); }
+.drop { text-decoration: line-through; opacity: .45; }
+.moved { background: var(--mark) !important; }
+
+/* 操作のボタン */
+.ops { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops button { font: inherit; font-size: 14px; font-weight: 500; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.ops button[aria-pressed="true"] { border-color: var(--hit); background: var(--hit-soft); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+
+/* 車の絵 */
+.car { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.car svg { display: block; width: 100%; max-width: 520px; margin-inline: auto; height: auto; }
+.car text { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+
+/* 並べ替えキー */
+.key { display: grid; grid-template-columns: 1.2fr 1.6fr 2fr 2.4fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 13px; }
+.key div { padding: 8px 10px; border-right: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.key div:last-child { border-right: 0; }
+.key b { display: block; } .key small { color: var(--muted); }
+.tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.tip, .eng { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.tip .car-eg { font-size: 13px; background: var(--mark); border-radius: 6px; padding: 6px 9px; }
+.engs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.eng .one { font-weight: 700; }
+.eng .src { font-size: 12px; color: var(--muted); }
+.eng ul { font-size: 13.5px; }
+.cmp td:first-child, .cmp th:first-child { white-space: nowrap; font-weight: 700; background: var(--bg); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.pair > div { border-radius: 10px; padding: 12px 14px; font-size: 13.5px; }
+.pair .gl { background: var(--gl-soft); border-left: 4px solid var(--gl); } .pair .gpu { background: var(--gpu-soft); border-left: 4px solid var(--gpu); }
+.sum { background: var(--mark); border-radius: 10px; padding: 14px 16px; font-weight: 500; }
+
+/* コードとフォルダーの図 */
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; overflow-x: auto; font-family: var(--font-code); font-size: 12.5px; line-height: 1.65; font-variant-ligatures: none; }
+pre code { background: none; padding: 0; font-size: inherit; overflow-wrap: normal; }
+pre .cm { color: var(--muted); }
+pre.dir i { color: var(--muted); font-style: normal; }
+pre.dir .c1 { color: var(--s1); } pre.dir .c2 { color: var(--s2); } pre.dir .c3 { color: var(--s3); } pre.dir .gl, h3.gl { color: var(--gl); } pre.dir .gpu, h3.gpu { color: var(--gpu); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.two > div { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.car svg text { fill: currentColor; }
+</style>
+
+<div class="wrap">
+<header style="display:grid;gap:10px">
+  <p class="nav"><a href="draw-structure.html">← 図解：ツリー構造と描画リスト</a> ・ <a href="index.html">第1章の教本</a> ・ <a href="../plan.html">計画</a></p>
+  <h1>3段の構造をコードにする</h1>
+  <p class="lead">「場面の層 → 描画用のデータ → 命令」を、WebGL2 と WebGPU の両方で動かせる形に分けた設計の例。フォルダーの分け方、各ファイルの責務、依存の向き、1フレームの呼び出しの順を並べる。</p>
+  <p class="note">これは設計の例で、動かして確かめたコードではない。コードは流れを見せるための抜粋。</p>
+</header>
+
+<section>
+  <h2>この設計の要点</h2>
+  <p class="note"><b>前提</b>：WebGL2 も WebGPU も場面を覚えない（即時）。だから、場面を覚えておく層は自分で作る。<b>この設計</b>は、その層をどう作ると速いかの答えで、言うことは大事な順に3つ。</p>
+  <div class="tips" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr))">
+    <div class="tip"><h3>1. 形を分ける</h3><p>人が編集するツリー（段1）と、描画用の一覧表（段2）を別に持つ。</p><p class="car-eg">ドアを開ける操作はツリーに、描く順の計算は一覧表に。</p></div>
+    <div class="tip"><h3>2. 持ち続けて、変わった所だけ直す</h3><p>段1 も段2 も保持する。一覧表を毎フレーム作り直さない。three.js との差はここ。</p><p class="car-eg">ドアを開けたら、ドアの板と窓ガラスの行だけ書き直す。</p></div>
+    <div class="tip"><h3>3. 列ごとの配列にする</h3><p>一覧表の中身の作り方。そのまま GPU へ送れて、絞り込みのループも速い。</p><p class="car-eg">行列の列は1本の <code>Float32Array</code>。</p></div>
+  </div>
+  <div class="tbl"><table class="cmp">
+    <tr><th>段</th><th>持ち続けるか</th><th>毎フレームすること</th></tr>
+    <tr><td>段1 <code>scene/</code>（ツリー）</td><td>持ち続ける（保持）</td><td>変更があった部品に印を付けるだけ</td></tr>
+    <tr><td>段2 <code>render-list/</code>（一覧表）</td><td>持ち続ける（保持）</td><td>印の付いた行だけ書き直す</td></tr>
+    <tr><td>段3 GPU 側のバッファー・パイプライン</td><td>持ち続ける</td><td>書き変わった行だけ送る</td></tr>
+    <tr><td>段3 描画の命令</td><td>持ち続けない（即時）</td><td>毎フレーム、全部出し直す</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>1. フォルダーの分け方</h2>
+  <pre class="dir"><b class="c1">src/</b>
+├─ <b class="c1">scene/</b>              <i>段1 場面の層（保持）</i>
+│   ├─ Assembly.js       組立品。子（Assembly か Part）をまとめる。名前・親・位置と回転・表示
+│   ├─ Part.js           部品1個。ツリーの末端。名前・親・位置と回転・表示・ジオメトリーとマテリアル
+│   └─ Scene.js          ツリーの根。変更された Assembly と Part の一覧を持つ
+├─ <b class="c0">assets/</b>             <i>ジオメトリーとマテリアルの「記述」</i>
+│   ├─ Geometry.js       頂点と番号の配列、包む球
+│   └─ Material.js       色、不透明か半透明か、どのシェーダーを使うか
+├─ <b class="c2">render-list/</b>        <i>段2 描画リスト（保持。変わった行だけ直す）</i>
+│   ├─ RenderTable.js    一覧表。部品1個が1行（行列・色・包む球・表示・ジオメトリーの番号・マテリアルの番号）
+│   ├─ TableUpdater.js   一覧表を更新する。変更された Part の行だけ書き直す
+│   ├─ VisibilityFilter.js
+│   │                     映る物だけに絞る。視錐台と包む球を比べ、映る行の番号を返す
+│   └─ DrawList.js       同じ物をまとめる。並べ替えキーを作る → 並べ替える → 隣り合う同じ物を1件にする
+├─ <b class="c3">gpu/</b>                <i>段3 命令（即時）</i>
+│   ├─ GpuApi.js         約束だけを書く（どのメソッドがあるか）
+│   ├─ <b class="gl">webgl2/</b>
+│   │   ├─ WebGL2Api.js       約束を WebGL2 の命令で実装する
+│   │   ├─ ProgramCache.js    シェーダーのコンパイルとリンク。作った物を取っておく
+│   │   └─ GeometryStore.js   VBO・IBO・VAO を作って取っておく
+│   └─ <b class="gpu">webgpu/</b>
+│       ├─ WebGPUApi.js       約束を WebGPU の命令で実装する
+│       ├─ PipelineCache.js   パイプラインを作って取っておく
+│       └─ GeometryStore.js   頂点バッファーと番号バッファーを作って取っておく
+├─ Renderer.js           1フレームの進行役（段1 → 段2 → 段3 を順に呼ぶ）
+└─ init.js               処理の始まり。WebGL2 か WebGPU かを選び、部品を組み立て、毎フレームの呼び出しを始める</pre>
+  <p class="note"><code>gpu/</code> は「GPU の命令を書いてよい唯一のフォルダー」の意味で付けた名前。エンジンの資料では、同じ役割を backend（Filament）や RHI（Unreal Engine）と呼ぶ。</p>
+  <p class="note">CAD の呼び方に合わせ、子をまとめる物を <code>Assembly</code>（組立品）、ジオメトリーを持つ末端を <code>Part</code>（部品）と分けた。車の例では、車と「ドア左」が <code>Assembly</code>、車体・ドアの板・窓ガラス・車輪が <code>Part</code>。描画用のデータ（段2）の行になるのは <code>Part</code> だけ。エンジンの資料では、この2つを区別せずノード、<code>Object3D</code>（three.js）、エンティティと呼ぶことが多い。</p>
+</section>
+
+<section>
+  <h2>2. 処理の順と依存の向き</h2>
+  <p class="lead">矢印「A → B」は「A が B を呼ぶ・使う」の意味。番号は処理の順で、①② は起動時に1回、③ はモデルの読み込み時、④〜⑦ は毎フレーム。パイプラインを作るのは ③。矢印は一方通行で、戻る矢印は無い。</p>
+  <div class="car"><svg viewBox="0 0 900 520" role="img" aria-label="処理の順と依存の向きの図。scene はツリー、render-list は一覧表、gpu は命令の並び" style="max-width:900px;color:var(--fg)">
+    <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+    <!-- 薄い矢印：読み込んで使うだけ（処理の順には入らない） -->
+    <g fill="none" stroke="currentColor" stroke-width="1.2" marker-end="url(#ah)" opacity=".35">
+      <path d="M298 312H262"/>               <!-- render-list → scene -->
+      <path d="M145 407V438"/>               <!-- scene → assets -->
+      <path d="M400 407L332 452"/>           <!-- render-list → assets -->
+      <path d="M638 350H602"/>               <!-- 実物 → render-list -->
+      <path d="M755 407V486H332"/>           <!-- 実物 → assets -->
+    </g>
+    <!-- 濃い矢印：処理の順（番号つき） -->
+    <g fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ah)">
+      <path d="M510 30H888V345H872"/>        <!-- ①③ init → 実物 -->
+      <path d="M450 50V108"/>                <!-- ②④ init → Renderer -->
+      <path d="M135 150V218" stroke="var(--s1)"/>  <!-- アプリの操作 → scene -->
+      <path d="M400 150L200 218"/>           <!-- ⑤ Renderer → scene -->
+      <path d="M450 150V218"/>               <!-- ⑥ Renderer → render-list -->
+      <path d="M500 150L720 218"/>           <!-- ⑦ Renderer → GpuApi -->
+      <path d="M755 258V288" stroke-dasharray="5 4"/>  <!-- 約束 → 実物が動く -->
+    </g>
+    <!-- 箱 -->
+    <g font-size="13" text-anchor="middle" fill="currentColor">
+      <rect x="390" y="10" width="120" height="40" rx="8" fill="var(--surface)" stroke="currentColor"/><text x="450" y="35">init.js</text>
+      <rect x="380" y="110" width="140" height="40" rx="8" fill="var(--surface)" stroke="currentColor"/><text x="450" y="135">Renderer.js</text>
+      <rect x="40" y="100" width="190" height="50" rx="8" fill="var(--surface)" stroke="var(--s1)"/><text x="135" y="121">アプリの操作</text><text x="135" y="140" font-size="11">クリック → part.setColor() など</text>
+      <rect x="30" y="220" width="230" height="185" rx="8" fill="var(--s1-soft)" stroke="var(--s1)"/><text x="145" y="242" font-weight="700">scene/（段1）</text>
+      <rect x="300" y="220" width="300" height="185" rx="8" fill="var(--s2-soft)" stroke="var(--s2)"/><text x="450" y="242" font-weight="700">render-list/（段2）</text>
+      <rect x="640" y="220" width="230" height="38" rx="8" fill="var(--s3-soft)" stroke="var(--s3)" stroke-dasharray="5 4"/><text x="755" y="244">GpuApi.js（約束）</text>
+      <rect x="640" y="290" width="230" height="115" rx="8" fill="var(--s3-soft)" stroke="var(--s3)"/><text x="755" y="312" font-weight="700">webgl2/ ・ webgpu/（段3 の実物）</text>
+      <rect x="30" y="440" width="300" height="68" rx="8" fill="var(--surface)" stroke="currentColor"/><text x="180" y="460" font-weight="700">assets/</text>
+      <text x="180" y="479" font-size="11">ジオメトリー：ボディ・ドアの板・窓ガラス・車輪</text><text x="180" y="496" font-size="11">マテリアル：赤い塗装・ガラス・ゴム</text>
+      <text x="145" y="394" font-size="11" opacity=".75">ツリー構造（親子でつながる）</text>
+      <text x="450" y="376" font-size="11" opacity=".75">部品1個 ＝ 1行</text>
+      <text x="450" y="394" font-size="11" opacity=".75">列ごと（行列・色・表示）に1本の配列</text>
+      <text x="755" y="394" font-size="11" opacity=".75">命令の並び</text>
+    </g>
+    <!-- scene の中：小さなツリー -->
+    <g fill="none" stroke="var(--s1)" stroke-width="1.2">
+      <path d="M58 268V352M58 284H68M58 302H68M58 352H68"/>
+      <path d="M78 308V334M78 318H88M78 334H88"/>
+    </g>
+    <g font-size="12" fill="currentColor">
+      <text x="50" y="264">車</text>
+      <text x="72" y="288">ボディ</text>
+      <text x="72" y="306">ドア左</text>
+      <text x="92" y="322">ドアの板</text>
+      <text x="92" y="338">窓ガラス</text>
+      <text x="72" y="356">車輪 ×4</text>
+    </g>
+    <!-- render-list の中：小さな一覧表 -->
+    <g fill="none" stroke="var(--s2)" stroke-width="1" stroke-dasharray="3 3">
+      <rect x="408" y="252" width="48" height="104" rx="5"/>
+      <rect x="468" y="252" width="48" height="104" rx="5"/>
+      <rect x="528" y="252" width="48" height="104" rx="5"/>
+    </g>
+    <g stroke="var(--s2)" stroke-width="1" opacity=".5">
+      <path d="M314 270H586M314 288H586M314 306H586M314 324H586M314 342H586"/>
+    </g>
+    <g font-size="12" fill="currentColor">
+      <g text-anchor="middle" font-weight="700" font-size="11"><text x="432" y="265">行列</text><text x="492" y="265">色</text><text x="552" y="265">表示</text></g>
+      <text x="318" y="283">ボディ</text><text x="318" y="301">ドアの板</text><text x="318" y="319">窓ガラス</text><text x="318" y="337">車輪 1</text><text x="318" y="353">⋮</text>
+      <g text-anchor="middle" font-size="10">
+        <text x="432" y="283">4×4</text><text x="432" y="301">4×4</text><text x="432" y="319">4×4</text><text x="432" y="337">4×4</text><text x="432" y="353">⋮</text>
+        <text x="552" y="283">○</text><text x="552" y="301">○</text><text x="552" y="319">○</text><text x="552" y="337">○</text><text x="552" y="353">⋮</text>
+        <text x="492" y="353">⋮</text>
+      </g>
+      <rect x="484" y="274" width="16" height="10" rx="2" fill="#c0392b"/><rect x="484" y="292" width="16" height="10" rx="2" fill="#c0392b"/><rect x="484" y="310" width="16" height="10" rx="2" fill="#7fb8d8"/><rect x="484" y="328" width="16" height="10" rx="2" fill="#555"/>
+    </g>
+    <!-- gpu の中：命令の並び -->
+    <g font-size="12" fill="currentColor">
+      <text x="656" y="334">1. ボディ・ドアの板を描く</text>
+      <text x="656" y="352">2. 車輪 ×4 をまとめて描く</text>
+      <text x="656" y="370">3. 窓ガラスを描く（半透明は最後）</text>
+    </g>
+    <!-- 番号 -->
+    <g font-size="12" font-weight="700" fill="currentColor">
+      <text x="880" y="22" text-anchor="end">① GPU との窓口を作る</text>
+      <text x="880" y="48" text-anchor="end">③ ジオメトリーとマテリアルを登録し、パイプラインを作る</text>
+      <text x="880" y="64" text-anchor="end" font-size="10" font-weight="400">「頂点の並び × マテリアル × 描き方」ごとに1個</text>
+      <text x="462" y="74">② Renderer を作る</text>
+      <text x="462" y="94">④ 毎フレーム frame() を呼ぶ</text>
+      <text x="268" y="210">⑤ 変更を受け取る</text>
+      <text x="460" y="176">⑥ 更新・絞り込み</text>
+      <text x="476" y="193">・まとめ</text>
+      <text x="640" y="172">⑦ 送る・命令を出す</text>
+      <text x="143" y="188" fill="var(--s1)">いつでも</text>
+      <text x="765" y="278" font-weight="400" font-size="11">実物が動く</text>
+    </g>
+  </svg></div>
+  <div class="legend"><span><b>太い矢印と番号</b>＝処理の順（呼び出す向き）</span><span>薄い矢印＝読み込んで使うだけ</span><span>緑の矢印＝アプリが部品を書き換える（フレームの外。いつでも）</span><span>箱の中の絵＝そのフォルダーが持つデータの形（ツリー → 一覧表 → 命令の並び）</span><span><code>assets/</code>＝ジオメトリーとマテリアルの「型」。車輪は4個あってもジオメトリーは1個で、<code>scene/</code> の車輪4個が同じジオメトリーを指す</span></div>
+  <div class="tbl"><table class="cmp">
+    <tr><th>いつ</th><th>番号</th><th>誰が</th><th>何をする</th></tr>
+    <tr><td>いつでも</td><td>—</td><td>アプリ</td><td>クリックなどの操作を受けて、<code>scene/</code> の部品を書き換える（<code>part.setColor()</code>、<code>assembly.setRotation()</code> など）。部品は「変更した」の印を付けるだけで、描画は呼ばない</td></tr>
+    <tr><td rowspan="2">起動時に1回</td><td>①</td><td>init.js</td><td>GPU との窓口を作る。WebGPU が使えるか調べ、<code>WebGPUApi</code>（<code>device</code> を持つ）か <code>WebGL2Api</code>（<code>gl</code> を持つ）のどちらかを作る。パイプラインはまだ作らない</td></tr>
+    <tr><td>②</td><td>init.js</td><td>① で作った物を渡して <code>Renderer</code> を作る</td></tr>
+    <tr><td>読み込み時</td><td>③</td><td>init.js</td><td>モデルを読み込み、ジオメトリーとマテリアルを GPU 側に登録する。<b>パイプラインはここで作る</b>（何で決まるかは下の表）。WebGPU は <code>PipelineCache.js</code> が <code>device.createRenderPipelineAsync()</code> で作って取っておく。WebGL2 にはパイプラインという物が無く、<code>ProgramCache.js</code> がシェーダーをコンパイル・リンクしてプログラムを取っておく。頂点バッファーと番号バッファーも、ここで <code>GeometryStore.js</code> が作る</td></tr>
+    <tr><td rowspan="4">毎フレーム</td><td>④</td><td>init.js</td><td><code>requestAnimationFrame</code> の中で <code>renderer.frame()</code> を呼ぶ。変更が無ければここで終わり</td></tr>
+    <tr><td>⑤</td><td>Renderer.js</td><td><code>scene/</code> から、変更された組立品と部品を受け取る</td></tr>
+    <tr><td>⑥</td><td>Renderer.js</td><td><code>render-list/</code> で、一覧表を更新（<code>TableUpdater</code>）→ 映る物だけに絞る（<code>VisibilityFilter</code>）→ 同じ物をまとめる（<code>DrawList</code>）。エンジンの資料では順に extract（抽出）、culling（カリング）、sort / batch（ソート・バッチ）と呼ぶ</td></tr>
+    <tr><td>⑦</td><td>Renderer.js</td><td><code>GpuApi</code> の約束を呼ぶ。実際に動くのは ① で作った実物で、書き変わった行を送り、命令を出す。パイプラインは ③ で作った物を切り替えて使うだけで、ここでは作らない</td></tr>
+  </table></div>
+  <p class="note"><b>パイプラインは何で決まるか</b>：ジオメトリーとマテリアルだけでは決まらない。「ジオメトリーの頂点の並び × マテリアル × 描き方（パス）」の組み合わせごとに1個作り、<code>PipelineCache.js</code> が同じ組み合わせを使い回す。</p>
+  <div class="tbl"><table class="cmp">
+    <tr><th>決める物</th><th>パイプラインに入る設定（WebGPU）</th><th>車の例</th></tr>
+    <tr><td>ジオメトリー</td><td>頂点の並び（<code>vertex.buffers</code>）、三角形か線か（<code>primitive.topology</code>）</td><td>位置と法線だけの物と、UV もある物は別になる</td></tr>
+    <tr><td>マテリアル</td><td>シェーダー、ブレンド（<code>targets[].blend</code>）、裏面を描くか（<code>cullMode</code>）、深度を書くか（<code>depthWriteEnabled</code>）</td><td>赤い塗装とガラスは別（ガラスは半透明で、深度を書かない）</td></tr>
+    <tr><td>描き方（パス）</td><td>描き込む先の形式（<code>targets[].format</code>、<code>depthStencil.format</code>）、MSAA の数（<code>multisample.count</code>）、パス専用のシェーダー</td><td>画面に描く／選択用に ID を描く／影を描く、で別になる</td></tr>
+    <tr><td>部品ごとの値の渡し方</td><td>頂点属性で渡すなら <code>stepMode: 'instance'</code>。この設計は一覧表（バッファー）を番号で引くので、全部品で同じ</td><td>車輪が1個でも4個でも同じパイプライン</td></tr>
+  </table></div>
+  <p class="note">インスタンスの数（<code>instanceCount</code>）は描画の命令の引数で、パイプラインには入らない。描き方の種類は起動時（②）に決まり、ジオメトリーとマテリアルは読み込み時（③）に分かるので、組み合わせがそろう ③ で作る。あとから描き方を足したとき（ワイヤーフレーム表示に切り替えるなど）は、その時に1回だけ作る。WebGL2 では、シェーダーの違いは <code>ProgramCache.js</code> のプログラム、頂点の並びは VAO、ブレンド・深度・裏面の設定は描く直前の <code>gl.enable</code> などに分かれる。</p>
+  <div class="tips">
+    <div class="tip"><h3>段1 は何も知らない</h3><p><code>scene/</code> は描画のことを知らない。読み込むのは <code>assets/</code> だけ。</p><p class="car-eg">描画の作りを変えても、部品を編集するコードは壊れない。</p></div>
+    <div class="tip"><h3>段2 は API を知らない</h3><p><code>render-list/</code> には <code>gl</code> も <code>device</code> も出てこない。ただの配列の計算。</p><p class="car-eg">GPU が無くてもテストできる。Worker に移すこともできる。</p></div>
+    <div class="tip"><h3>API を知るのは段3 だけ</h3><p><code>gl.〜</code> と <code>device.〜</code> を書いてよいのは <code>gpu/webgl2/</code> と <code>gpu/webgpu/</code> の中だけ。</p><p class="car-eg">WebGL2 から WebGPU へ移すとき、書き直すのはここだけ。</p></div>
+    <div class="tip"><h3>進行役は約束だけを知る</h3><p><code>Renderer.js</code> は <code>GpuApi.js</code> の約束を呼ぶ。実物を選ぶのは <code>init.js</code>。</p><p class="car-eg">WebGPU が使えない環境では、<code>init.js</code> が WebGL2 の実物を渡す。</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>3. 各ファイルの責務</h2>
+  <div class="tbl"><table class="cmp">
+    <tr><th>ファイル</th><th>持つ物</th><th>やること</th><th>知らない物</th></tr>
+    <tr><td>Assembly.js</td><td>親、子の一覧、位置・回転・拡大、表示</td><td>値を書き換えたら、自分に「変更した」の印を付けて Scene に知らせる。ジオメトリーは持たない</td><td>描画のすべて</td></tr>
+    <tr><td>Part.js</td><td>親、位置・回転・拡大、表示、ジオメトリーとマテリアルへの参照</td><td>値を書き換えたら、自分に「変更した」の印を付けて Scene に知らせる。子は持たない</td><td>描画のすべて</td></tr>
+    <tr><td>Scene.js</td><td>ツリーの根、変更された Assembly と Part の一覧</td><td>変更された物とその子孫のワールド行列を計算し直し、書き直しが要る Part の一覧を渡す</td><td>描画のすべて</td></tr>
+    <tr><td>RenderTable.js</td><td>一覧表（種類ごとの配列。部品1個が1行）、送り直す行の一覧</td><td>データを持つだけ。計算はしない</td><td>ツリー構造、API</td></tr>
+    <tr><td>TableUpdater.js</td><td>Part と行番号の対応表</td><td>一覧表を更新する。変更された Part の行列・色・包む球・表示を、対応する行に書く</td><td>API</td></tr>
+    <tr><td>VisibilityFilter.js</td><td>なし</td><td>映る物だけに絞る。視錐台と「包む球」の配列を比べ、映る行の番号を返す</td><td>ツリー構造、API</td></tr>
+    <tr><td>DrawList.js</td><td>並べ替えキーの配列、前回の結果</td><td>キーを作る → 並べ替える → 隣り合う同じ物を1件にまとめる</td><td>ツリー構造、API</td></tr>
+    <tr><td>GpuApi.js</td><td>なし</td><td>約束を書く：ジオメトリーを登録する／行を GPU へ送る／描画リストを実行する</td><td>WebGL2 と WebGPU の区別</td></tr>
+    <tr><td>WebGL2Api.js<br>WebGPUApi.js</td><td>GPU 上の資源（バッファー、テクスチャ、シェーダー）</td><td>約束を、それぞれの API の命令にする</td><td>ツリー構造</td></tr>
+    <tr><td>Renderer.js</td><td>上の部品への参照</td><td>1フレームの順番を決めて呼ぶ。描く必要が無ければ何もしない</td><td>WebGL2 と WebGPU の区別</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>4. 1フレームの呼び出しの順</h2>
+<pre><code><span class="cm">// Renderer.js</span>
+frame() {
+  <span class="cm">// 0. 何も変わっていなければ描かない</span>
+  if (!this.scene.hasChanges &amp;&amp; !this.camera.changed) return;
+
+  <span class="cm">// 1. 一覧表を更新：変更された部品の行だけ書き直す</span>
+  this.tableUpdater.update(this.scene, this.table);
+
+  <span class="cm">// 2. 映る物だけに絞る → 同じ物をまとめる</span>
+  const visibleRows = this.visibilityFilter.run(this.table, this.camera);
+  const list = this.drawList.build(this.table, visibleRows, this.camera);
+
+  <span class="cm">// 3. 段2 → GPU：書き変わった行と、描く順だけ送る</span>
+  this.gpu.writeRows(this.table);
+  this.gpu.writeOrder(list.order);
+
+  <span class="cm">// 4. 段3：命令を出す</span>
+  this.gpu.execute(list, this.camera);
+}</code></pre>
+  <div class="tbl"><table class="cmp">
+    <tr><th>車への操作</th><th>1 一覧表を更新</th><th>2 絞る・まとめる</th><th>3 送る</th><th>4 命令</th></tr>
+    <tr><td>左のドアを開ける</td><td>ドアの板 左・窓ガラス左の2行</td><td>包む球が変わった2行だけ見直す</td><td>行列2個</td><td>同じ列を実行</td></tr>
+    <tr><td>視点を回す</td><td>何もしない</td><td>全行を絞り直し、まとめ直す</td><td>描く順と、視点の行列1個</td><td>新しい列を実行</td></tr>
+    <tr><td>部品を選んで色を変える</td><td>その部品の1行（色）</td><td>何もしない。並びは同じ</td><td>色1個</td><td>同じ列を実行</td></tr>
+    <tr><td>何もしない</td><td colspan="4">0 で戻る。描かない</td></tr>
+  </table></div>
+</section>
+
+<section>
+  <h2>5. 例：部品を選んで色を変える</h2>
+  <p class="lead">書く側のコードは <code>part.setColor()</code> のまま。変わるのは、その中身が GPU を呼ばないことだけ。</p>
+<pre><code><span class="cm">// アプリ側（クリックの処理）— 段1 だけを触る</span>
+canvas.addEventListener('click', (e) =&gt; {
+  const part = picker.pick(e.offsetX, e.offsetY);   <span class="cm">// どの部品か（第8章のピッキング）</span>
+  if (part) part.setColor([1, 0.6, 0, 1]);
+});
+
+<span class="cm">// Part.js — 値を覚えて、印を付けるだけ。gl も device も呼ばない</span>
+setColor(rgba) {
+  this.color = rgba;
+  this.scene.markDirty(this);
+}</code></pre>
+  <ul>
+    <li><b>次のフレームで起きること</b>：<code>TableUpdater</code> が一覧表のその部品の1行の色を書き換える → GPU へ色1個を送る → 命令の列は前と同じ物を実行する</li>
+    <li><b>色を「マテリアル」にしない</b>：選んだ部品だけ別のマテリアルにすると、その部品だけ別の命令に分かれ、まとめて描けなくなる。色は行列と同じく「部品ごとの値」の列に置く（three.js の <code>BatchedMesh.setColorAt</code> と同じ考え方）</li>
+    <li><b>依存の向きと呼ぶ順は別</b>：<code>scene/</code> が矢印の終点にあるのは「<code>scene/</code> がほかのフォルダーを知らない」という意味。アプリが最初に触るのは <code>scene/</code> で、いちばん手前にある</li>
+  </ul>
+</section>
+
+<section>
+  <h2>6. 段2 の中身</h2>
+<pre><code><span class="cm">// RenderTable.js — 一覧表。種類ごとの配列で、1行 = 描く部品1個</span>
+export class RenderTable {
+  constructor(capacity) {
+    this.count    = 0;
+    this.matrix   = new Float32Array(capacity * 16); <span class="cm">// ワールド行列</span>
+    this.sphere   = new Float32Array(capacity * 4);  <span class="cm">// 包む球（中心 x y z・半径）</span>
+    this.color    = new Float32Array(capacity * 4);  <span class="cm">// 部品ごとの色（選択中の色もここ）</span>
+    this.visible  = new Uint8Array(capacity);        <span class="cm">// 表示</span>
+    this.geometry = new Uint32Array(capacity);       <span class="cm">// ジオメトリーの番号</span>
+    this.material = new Uint32Array(capacity);       <span class="cm">// マテリアルの番号</span>
+    this.dirtyRows = new Set();                      <span class="cm">// GPU へ送り直す行</span>
+  }
+}
+
+<span class="cm">// TableUpdater.js — 変更された Part の行だけ書き直す</span>
+update(scene, table) {
+  for (const part of scene.takeDirtyParts()) {       <span class="cm">// 変更された Assembly の下の Part も含む。ワールド行列は計算済み</span>
+    const row = this.rowOf(part, table);             <span class="cm">// Part → 行番号（初めてなら新しい行）</span>
+    table.matrix.set(part.worldMatrix, row * 16);
+    writeWorldSphere(table.sphere, row, part.geometry.sphere, part.worldMatrix);
+    table.color.set(part.color, row * 4);            <span class="cm">// part.setColor() で変えた色</span>
+    table.visible[row] = part.visibleInTree ? 1 : 0; <span class="cm">// 親が非表示なら子も 0</span>
+    table.dirtyRows.add(row);
+  }
+}
+
+<span class="cm">// DrawList.js — キーで並べ替え、隣り合う同じ物を1件にまとめる</span>
+build(table, visibleRows, camera) {
+  const n = visibleRows.length;
+  for (let i = 0; i &lt; n; i++) {
+    const row = visibleRows[i];
+    this.rows[i] = row;
+    this.keys[i] = makeKey(layerOf(row), pipelineOf(row), table.material[row], table.geometry[row], depthOf(row, camera));
+  }
+  sortRowsByKey(this.keys, this.rows, n);
+
+  const items = [];
+  for (let i = 0; i &lt; n; ) {
+    let j = i + 1;
+    while (j &lt; n &amp;&amp; sameBatch(this.rows[i], this.rows[j])) j++;   <span class="cm">// パイプライン・マテリアル・ジオメトリーが同じ</span>
+    const row = this.rows[i];
+    items.push({ pipeline: pipelineOf(row), material: table.material[row], geometry: table.geometry[row], first: i, count: j - i });
+    i = j;
+  }
+  return { items, order: this.rows.subarray(0, n) };  <span class="cm">// order = 描く順に並んだ行番号</span>
+}</code></pre>
+  <ul>
+    <li><b>車の例</b>：車輪4個は、キーが隣り合うので <code>{ ジオメトリー: 車輪, first: 3, count: 4 }</code> の1件になる。これが段3 で描画命令1回になる</li>
+    <li><b>キーの注意</b>：JavaScript のビット演算は 32 ビットまで。キーは上位と下位の2つに分けるか、53 ビットまでの数にする</li>
+    <li><b><code>order</code> の役割</b>：行列の配列は行番号の順のまま動かさない。描く順は <code>order</code>（行番号の列）だけで表す。視点を回しても、送り直すのは <code>order</code> だけで済む</li>
+  </ul>
+</section>
+
+<section>
+  <h2>7. 段3 を WebGL2 と WebGPU で並べる</h2>
+  <div class="two">
+<div><h3 class="gl">WebGL2Api.js</h3>
+<pre><code>execute(list, camera) {
+  const gl = this.gl;
+  let program = null, material = -1, vao = null;
+
+  for (const item of list.items) {
+    const p = this.programs.get(item.pipeline);
+    if (p !== program) {
+      gl.useProgram(p.handle);
+      gl.uniformMatrix4fv(p.uViewProj, false, camera.viewProj);
+      program = p; material = -1;
+    }
+    if (item.material !== material) {
+      this.materials.apply(p, item.material);
+      material = item.material;
+    }
+    const g = this.geometries.get(item.geometry);
+    if (g.vao !== vao) {
+      gl.bindVertexArray(g.vao);
+      vao = g.vao;
+    }
+    gl.uniform1i(p.uBase, item.first);
+    gl.drawElementsInstanced(gl.TRIANGLES,
+      g.indexCount, gl.UNSIGNED_INT, 0, item.count);
+  }
+}</code></pre>
+<pre><code><span class="cm">// 頂点シェーダー（GLSL ES 3.00）</span>
+uniform int uBase;
+<span class="cm">// 描く順 → 行番号 → 行列（どちらもテクスチャから読む）</span>
+int row = fetchOrder(uBase + gl_InstanceID);
+mat4 model = fetchMatrix(row);</code></pre></div>
+<div><h3 class="gpu">WebGPUApi.js</h3>
+<pre><code>execute(list, camera) {
+  const encoder = this.device.createCommandEncoder();
+  const pass = encoder.beginRenderPass(this.passDesc());
+  pass.setBindGroup(0, this.frameBindGroup);
+  let pipeline = null, material = -1, geometry = -1;
+
+  for (const item of list.items) {
+    const p = this.pipelines.get(item.pipeline);
+    if (p !== pipeline) {
+      pass.setPipeline(p);
+      pipeline = p;
+    }
+    if (item.material !== material) {
+      pass.setBindGroup(1, this.materials.bindGroup(item.material));
+      material = item.material;
+    }
+    const g = this.geometries.get(item.geometry);
+    if (item.geometry !== geometry) {
+      pass.setVertexBuffer(0, g.vertexBuffer);
+      pass.setIndexBuffer(g.indexBuffer, 'uint32');
+      geometry = item.geometry;
+    }
+    pass.drawIndexed(g.indexCount, item.count, 0, 0, item.first);
+  }
+  pass.end();
+  this.device.queue.submit([encoder.finish()]);
+}</code></pre>
+<pre><code><span class="cm">// 頂点シェーダー（WGSL）</span>
+@group(0) @binding(1) var&lt;storage, read&gt; matrices: array&lt;mat4x4f&gt;;
+@group(0) @binding(2) var&lt;storage, read&gt; order: array&lt;u32&gt;;
+<span class="cm">// instance = @builtin(instance_index)</span>
+let model = matrices[order[instance]];</code></pre></div>
+  </div>
+  <div class="tbl"><table class="cmp">
+    <tr><th></th><th>WebGL2</th><th>WebGPU</th></tr>
+    <tr><td>行列の配列の置き場</td><td>テクスチャ（行列1個 = 4テクセル）。<code>texelFetch</code> で読む</td><td>ストレージバッファー。配列としてそのまま読む</td></tr>
+    <tr><td>「何番目から描くか」の伝え方</td><td><code>gl_InstanceID</code> は毎回 0 から始まる。開始位置は uniform（<code>uBase</code>）で送る</td><td><code>drawIndexed</code> の最後の引数（<code>firstInstance</code>）が <code>instance_index</code> に足される。uniform が要らない</td></tr>
+    <tr><td>視点の行列</td><td>プログラムを切り替えるたびに uniform で送る</td><td>バインドグループ 0 に入れ、フレームで1回だけ設定する</td></tr>
+    <tr><td>書き変わった行を送る</td><td><code>gl.texSubImage2D</code> で、変わった範囲だけ</td><td><code>device.queue.writeBuffer</code> で、変わった範囲だけ</td></tr>
+    <tr><td>作り置きする物</td><td>プログラム、VAO</td><td>パイプライン、バインドグループ</td></tr>
+    <tr><td>命令の列の使い回し</td><td>できない。毎フレーム JavaScript のループで出す</td><td>レンダーバンドルに録っておき、次のフレームは1回の呼び出しで再生できる</td></tr>
+  </table></div>
+  <p class="note">ループの形はほぼ同じで、「前と同じなら切り替えない」という考え方も同じ。違いは、部品ごとの値を GPU がどう受け取るかに集まる。</p>
+</section>
+
+<section>
+  <h2>8. 参考動画</h2>
+  <ul>
+    <li><a href="https://www.youtube.com/watch?v=XqpQ549I7AM">【歴史】オブジェクト指向は失敗だったのか。35年のすれ違いの歴史。</a>（直也テック・約36分・2026年・日本語）：描画の解説ではなく設計の歴史の動画だが、「人が見る形と、プログラムが速く動く形は分けてよい」という、3段に分ける理由そのものを説明している。字幕で中身を確かめた（2026-12-31）
+      <ul>
+        <li><a href="https://www.youtube.com/watch?v=XqpQ549I7AM&t=98s">1:38〜2:20</a>：部品をただの番号にし、データは種類ごとの配列で持つ（段2 と同じ形）</li>
+        <li><a href="https://www.youtube.com/watch?v=XqpQ549I7AM&t=256s">4:16〜4:57</a>：編集画面では階層に見せ、裏側は配列で持つ。「外側は人間に分かりやすく、内側はコンピューターに都合よく」</li>
+        <li><a href="https://www.youtube.com/watch?v=XqpQ549I7AM&t=849s">14:09〜14:50</a>：メモリのあちこちをたどると遅く、並べて持つと速い理由</li>
+        <li><a href="https://www.youtube.com/watch?v=XqpQ549I7AM&t=1920s">32:00〜32:25</a>：「人間には階層を、コンピューターには配列を」</li>
+      </ul>
+    </li>
+  </ul>
+</section>
+</div>
+</html>

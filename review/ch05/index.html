@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第5章 アニメーション — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- notes.md から build.mjs で作った写し。直すときは notes.md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><a href="../ch04/index.html">← 第4章</a><a href="../plan.html">計画</a><a href="../ch06/index.html">第6章 →</a></nav>
+<h1>第5章 アニメーション — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li><li><a href="#qa">質問への答え</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch05/</code>（01_simple-animation 〜 06_interpolation-final）と <code>src/webgpu/ch05/5_1</code> 〜 <code>5_6</code></p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>アニメーションは「時間を進めて、位置を変えて、描き直す」の繰り返し。ここまでは WebGL2 も WebGPU も同じ。<br>違いが出るのは、物の数が増えたとき。WebGL2 の本の例は、ボール1個ごとに uniform を変えて1回ずつ描く。WebGPU では、ボール全部の位置を1つのバッファに入れ、1回の描画命令で全部を描く（インスタンス描画）。<br>この章は、「描画命令の回数（ドローコール）を減らす」話の入口になる。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<ol><li>時間を測る（本の例は <code>new Date().getTime()</code> と <code>setInterval</code>）</li><li>経過時間から何ステップ進めるかを決め、物の位置を更新する（シミュレーションの間隔と、描く間隔を分ける考え方）</li><li>物ごとに <code>gl.uniform3fv(program.uTranslation, ball.position)</code> で位置を渡し、<code>gl.drawElements</code> で描く</li><li><code>ch05_03</code> はボール50個に同じジオメトリーのモデルを50回読み込む。<code>ch05_04</code>（optimized）はジオメトリーを1回だけ読み込み、500個のボールを「uniform を変えて描く」を500回くり返す</li><li><code>ch05_05</code>・<code>ch05_06</code> は、決めた点の間を直線・多項式・B スプラインでつないで動かす（補間）。これは CPU の計算で、GPU の話ではない</li></ol>
+<p><code>ch05_04</code> の「最適化」は、ジオメトリーを使い回してメモリと読み込みを減らしたもの。描画命令の回数は、ボールの数だけ残っている。</p>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="wgsl"><code>struct Ball { color: vec4f, position: vec4f };
+@group(0) @binding(1) var&lt;storage, read&gt; balls: array&lt;Ball&gt;;   // 全ボールの位置と色
+
+@vertex
+fn vertexMain(input: VertexInput, @builtin(instance_index) i: u32) -&gt; VertexOutput {
+  let ball = balls[i];                                         // 何個目のボールか
+  let p = vec4f(input.position + ball.position.xyz, 1.0);
+  ...
+}</code></pre>
+<pre data-lang="js"><code>// 毎フレーム：位置をまとめて書き込み、1回で全部描く
+device.queue.writeBuffer(storageBuffer, 0, ballData);          // ボール2000個分
+pass.setPipeline(trianglePipeline);
+pass.setBindGroup(0, bindGroup);
+pass.setVertexBuffer(0, vertexBuffer);
+pass.setIndexBuffer(indexBuffer, 'uint16');
+pass.drawIndexed(indexCount, ballCount);                       // 2つ目の引数＝何個描くか</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td><code>setInterval</code> / <code>requestAnimationFrame</code></td><td><code>requestAnimationFrame</code></td><td>同じ。描くのは rAF の中で1回にする</td></tr><tr><td>物ごとに <code>gl.uniform3fv</code> → <code>gl.drawElements</code></td><td>storage バッファに全部入れて <code>drawIndexed(数, 個数)</code></td><td>描画命令が「物の数」回から1回になる</td></tr><tr><td><code>gl.drawElementsInstanced(…, 個数)</code></td><td><code>pass.drawIndexed(indexCount, instanceCount)</code></td><td>どちらもインスタンス描画</td></tr><tr><td><code>gl.vertexAttribDivisor(loc, 1)</code>（属性を1個ごとに進める）</td><td>頂点バッファの配置で <code>stepMode: 'instance'</code></td><td>頂点バッファで渡す方法</td></tr><tr><td>（相当なし。WebGL2 の頂点シェーダーは大きな配列を自由には読めない）</td><td><code>var&lt;storage, read&gt;</code> ＋ <code>@builtin(instance_index)</code></td><td>好きな形の構造体を、番号で引ける</td></tr><tr><td><code>gl.bufferSubData</code></td><td><code>device.queue.writeBuffer</code></td><td>毎フレームの更新</td></tr><tr><td>（相当なし）</td><td>計算シェーダーで位置を GPU 上で更新</td><td>CPU からの書き込み自体を無くせる</td></tr><tr><td>（相当なし）</td><td>render bundle（命令列を録って再生）</td><td>毎フレーム同じ命令を JS で組み立て直さない</td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) 「1個ずつ描く」から「まとめて描く」へ</strong><br>描画命令1回ごとに、CPU 側でブラウザの確認作業と、GPU 側への受け渡しが発生する。WebGPU は WebGL2 より1回あたりは軽いが、それでも10万回は重い。インスタンス描画は「同じジオメトリーを、データだけ変えて何個も描く」を1回の命令で頼む方法。WebGL2 にも <code>drawElementsInstanced</code> があるが、本の例では使っていない。</p>
+<p><strong>(2) 頂点シェーダーが「大きな配列」を読めるようになった</strong><br>WebGL2 で物ごとのデータを渡すには、uniform（大きさの上限が小さい）か、<code>vertexAttribDivisor</code> の付いた頂点属性（決まった形式の数値だけ）しかない。テクスチャに詰めて読む工夫もあるが、扱いにくい。<br>WebGPU の storage バッファは、構造体の配列をそのまま置いて <code>balls[i]</code> で読める。<code>instance_index</code> は「今描いているのは何個目か」を教える組み込みの値。これで、位置・色・行列など、好きなデータを物ごとに持てる。</p>
+<p><strong>(3) 計算を GPU に任せられる</strong><br>WebGPU には計算シェーダー（compute shader）がある。ボールの位置の更新を GPU 上で行い、その結果のバッファを、そのまま描画で読める。CPU で計算して毎フレーム書き込む必要がなくなる。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<ul><li><strong>描画命令の回数</strong>：物が10万個なら、1個ずつ描くと1フレームに10万回の命令になり、JS の処理だけで 1フレーム（約16ms）を超えやすい。同じジオメトリーの物はインスタンス描画で1回にまとめる。形が違う物は、第9・10章の「並べ替え」「描画命令を GPU に作らせる方法（drawIndirect）」につながる。</li><li><strong>書き込む量</strong>：<code>writeBuffer</code> は CPU から GPU へのコピー。2000個 × 32バイトなら小さいが、10万個 × 行列（64バイト）なら毎フレーム数MBになる。動く物だけを書き込む、または計算シェーダーで GPU 上で更新する。</li><li><strong>毎フレームの作り直しを避ける</strong>：バッファ・バインドグループ・パイプラインは、作るのが重い。初めに作っておき、毎フレームは中身の書き込みだけにする。</li><li><strong>render bundle</strong>：<code>setPipeline</code>〜<code>drawIndexed</code> の命令列を一度録っておき、毎フレーム <code>pass.executeBundles([bundle])</code> で再生する。録るのはバッファへの参照なので、<code>writeBuffer</code> で中身を変えれば動きも反映される。物の数が多く、描き方の組み合わせが毎フレーム同じ場面で、JS 側の負担を減らせる。</li><li><strong>描く回数は1フレーム1回</strong>：時間を何ステップ進めても、描くのは最後に1回でよい。進めるたびに描くと、見えない絵を何枚も描くことになる。</li></ul>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>storage バッファと <code>instance_index</code></strong>：<code>GPUBufferUsage.STORAGE</code> で作ったバッファを、シェーダーで <code>var&lt;storage, read&gt;</code> として読む。インスタンス描画の各回が、自分の番号でデータを引く（<code>src/webgpu/ch05/5_4/vertexShader.wgsl</code> が実例）。</li><li><strong>頂点バッファの <code>stepMode: 'instance'</code></strong>：WebGL2 の <code>vertexAttribDivisor(loc, 1)</code> に当たる。データが決まった数値の並びなら、こちらでもよい。storage バッファのほうが形の自由度が高く、計算シェーダーとも共有しやすい。</li><li><strong>計算シェーダー</strong>：<code>device.createComputePipeline</code> で作り、計算パス（<code>beginComputePass</code>）で <code>dispatchWorkgroups</code> を呼ぶ。同じバッファを、計算では <code>read_write</code>、描画では <code>read</code> として使う。</li><li><strong>render bundle</strong>：<code>device.createRenderBundleEncoder</code> で録り、描画パスで <code>executeBundles</code> で再生する。</li><li><strong><code>device.queue.onSubmittedWorkDone()</code></strong>：送った命令が GPU で終わったら解決する Promise。処理時間を大まかに測るときに使える（正確に測るなら第9章の timestamp-query）。</li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong>頂点シェーダーからは storage バッファに書き込めない</strong>：<code>read_write</code> で使えるのは計算シェーダー（とフラグメントシェーダー）。位置の更新は計算シェーダーで行う。</li><li><strong>storage バッファの並び</strong>：WGSL の構造体は、<code>vec3f</code> が16バイト境界に揃う。<code>vec3f</code> を並べると JS 側の詰め方とずれやすいので、<code>vec4f</code> にして4つ目を使わない、が安全（5_4 も <code>position: vec4&lt;f32&gt;</code> にしている）。</li><li><strong>インスタンス数を間違えると、黙って重くなる</strong>：シェーダーで <code>instance_index</code> を使っていないのに <code>drawIndexed(数, N)</code> とすると、同じ物を同じ場所に N 回描く。見た目は変わらないので気づきにくい（下の「見直し」を参照）。</li><li><strong>render bundle の中ではできないことがある</strong>：ビューポート・シザー・ブレンド定数・ステンシル参照値の設定は bundle に入れられない。また <code>executeBundles</code> のあとは、パイプラインやバインドグループの設定が消えるので、続けて描くなら設定し直す。</li><li><strong>時間は <code>requestAnimationFrame</code> の引数を使う</strong>：rAF のコールバックは時刻を受け取る。前回との差で動かせば、画面の更新が 60Hz でも 120Hz でも同じ速さで動く。</li><li><strong><code>setInterval</code> の間隔の単位はミリ秒</strong>：本の例の <code>setInterval(onFrame, animationRate / 1000)</code> は 0.3ミリ秒の指定になり、ブラウザが下限まで切り上げて、とても頻繁に呼ぶ。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<ul><li><strong>使っていないインスタンス数</strong>：<code>src/webgpu/ch05/5_1</code>・<code>5_2</code>・<code>5_3</code>・<code>5_5</code>・<code>5_6</code> の html は、どの物も <code>pass.drawIndexed(indexLength, objects.length)</code> で描いている。シェーダーは <code>instance_index</code> を使っていないので、物を「物の数」回ずつ重ねて描いている。5_3 ならボール50個と床・軸で、各物を約50回ずつ描いている。2つ目の引数は消す（<code>drawIndexed(indexLength)</code>）。第6章の 6_1・6_10 にも同じ書き方がある。</li><li><strong>5_4 の <code>updateBuffers()</code> が毎フレーム重い</strong>：物（床・軸・ボール）ごとのループの中で、毎回 <code>Float32Array</code> を作り、全ボールの位置を詰め直して storage バッファに書き、<code>createBindGroup</code> を呼んでいる。全ボールの書き込みはループの外で1フレーム1回でよい。バインドグループは、バッファが変わらない限り初めに1回作れば足りる（中身を <code>writeBuffer</code> で変えても、作り直しは要らない）。</li><li><strong>5_4 の時間の進め方</strong>：<code>sceneTime += 33 / 1000</code> を描くたびに足しているので、120Hz の画面では2倍の速さで動く。rAF の時刻の差を使う。</li><li><strong>5_2 は1回の <code>onFrame</code> で何度も描く</strong>：<code>animate()</code> の中で <code>draw()</code> を呼び、それを <code>steps</code> 回くり返している。位置の更新は <code>steps</code> 回、描くのは最後に1回に分ける。5_6 も <code>setInterval(animate, 30 / 1000)</code> の中で毎回描いている。</li><li><strong>5_4 の <code>async function draw()</code></strong>：中に <code>await</code> が無いので <code>async</code> は要らない。</li><li><strong>よかった点</strong>：5_4 は本の例（500回の描画命令）を超えて、2000個のボールを storage バッファとインスタンス描画で1回で描いている。この章の WebGPU らしさを正しくつかんでいる。次の一歩は、位置の更新を計算シェーダーに移すこと。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/instancing" target="_blank" rel="noopener">wno.jp/webgpu インスタンス</a></li><li><a href="https://wno.jp/webgpu/storage-buffer" target="_blank" rel="noopener">wno.jp/webgpu storage のバッファ</a></li><li><a href="https://wno.jp/webgpu/compute-basics" target="_blank" rel="noopener">wno.jp/webgpu 計算シェーダー</a></li><li><a href="https://wno.jp/webgpu/render-bundle" target="_blank" rel="noopener">wno.jp/webgpu render bundle</a></li><li><a href="https://wno.jp/webgpu/particles" target="_blank" rel="noopener">wno.jp/webgpu 粒子</a></li><li>wno.jp/webgl インスタンス描画（drawElementsInstanced と vertexAttribDivisor）（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/" target="_blank" rel="noopener">WebGPU 仕様</a></li><li><a href="https://www.w3.org/TR/WGSL/" target="_blank" rel="noopener">WGSL 仕様</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/drawIndexed" target="_blank" rel="noopener">MDN GPURenderPassEncoder.drawIndexed()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUQueue/writeBuffer" target="_blank" rel="noopener">MDN GPUQueue.writeBuffer()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderBundleEncoder" target="_blank" rel="noopener">MDN GPURenderBundleEncoder</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/executeBundles" target="_blank" rel="noopener">MDN GPURenderPassEncoder.executeBundles()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createComputePipeline" target="_blank" rel="noopener">MDN GPUDevice.createComputePipeline()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/drawElementsInstanced" target="_blank" rel="noopener">MDN WebGL2RenderingContext.drawElementsInstanced()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/vertexAttribDivisor" target="_blank" rel="noopener">MDN WebGL2RenderingContext.vertexAttribDivisor()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame" target="_blank" rel="noopener">MDN Window.requestAnimationFrame()</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>第5章は「毎フレーム描き直す」章。毎フレームの仕事をどれだけ減らせるかが、回転中の滑らかさを決める。</p>
+<h3>同じ部品はインスタンス描画で1回にする</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（描く命令の回数）とメモリ（同じジオメトリーを1つだけ持てばよい）</li><li><strong>WebGL2 では</strong>：形は1つだけ持ち、置く位置（行列）をインスタンスごとの属性にして <code>vertexAttribDivisor(loc, 1)</code> を付け、<code>drawElementsInstanced(mode, count, type, offset, 個数)</code> で描く</li><li><strong>WebGPU では</strong>：<code>drawIndexed(indexCount, 個数)</code>。置く位置は、頂点バッファの <code>stepMode: 'instance'</code> で渡すか、storage バッファに並べてシェーダーで <code>@builtin(instance_index)</code> を使って引く</li><li><strong>大規模 CAD での効きどころ</strong>：ボルト・ナット・ワッシャーなど同じ部品が何千個もあるので、その種類の数だけの描画で済む。形のデータも1つ分で済み、メモリと読み込みが軽くなる</li><li><strong>注意</strong>：インスタンスごとに表示・非表示を変えたいときは、描く物の並び（行列の表）を詰め直すか、計算シェーダーで描く物を選ぶ（第10章）</li></ul>
+<h3>変わった所だけ書き換える</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側と転送（GPU へ送るデータの量）</li><li><strong>WebGL2 では</strong>：バッファは最初に1回作り、変わった範囲だけ <code>bufferSubData(target, offset, data)</code> で書き換える。毎フレーム <code>bufferData</code> で作り直さない</li><li><strong>WebGPU では</strong>：同じく、バッファや束（バインドグループ）は最初に作り、<code>writeBuffer(buffer, offset, data)</code> で変わった範囲だけ書く。毎フレーム <code>createBuffer</code> や <code>createBindGroup</code> をしない</li><li><strong>大規模 CAD での効きどころ</strong>：部品を1つ動かした・1つ選んだときに、全部品のデータを送り直さずに済む</li><li><strong>注意</strong>：<code>writeBuffer</code> の書き込み位置と大きさは 4 バイトの倍数にする</li></ul>
+<h3>操作中は簡易表示にする</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側と GPU 側の両方。回転中の1フレームの仕事を減らす</li><li><strong>WebGL2 / WebGPU とも</strong>：回転・移動の操作中は、小さい部品を省く・粗いジオメトリー（LOD）にする・稜線を消す・解像度を下げる（第1章）などで軽く描く。操作が止まったら、全部を細かく描き直す</li><li><strong>大規模 CAD での効きどころ</strong>：全部を描くと1フレームに間に合わないデータでも、操作中の滑らかさを保てる。止まっている間は第1章の「必要なときだけ描く」で負荷がゼロになる</li><li><strong>注意</strong>：切り替わったときに見た目が大きく変わると違和感がある。何を省くかは、見た目と速さを見比べて決める</li></ul>
+<h3>変わらない命令列を記録して再生する（WebGPU の render bundle）</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（毎フレーム命令を組み立てる JS の処理と検証）</li><li><strong>WebGPU では</strong>：<code>createRenderBundleEncoder</code> で描画の命令列（<code>setPipeline</code>・<code>setBindGroup</code>・<code>drawIndexed</code> など）を1回だけ記録し、毎フレームは <code>pass.executeBundles([bundle])</code> で再生する。カメラが動いても、カメラの値をバッファで渡していれば、記録し直さなくてよい</li><li><strong>WebGL2 では</strong>：同じ仕組みは無い。毎フレーム JS から命令を出し直す</li><li><strong>大規模 CAD での効きどころ</strong>：描く物の並びが変わらない間（回転だけしている間）は、数千の描画命令の組み立てを省ける</li><li><strong>注意</strong>：見える部品が変わる（カリングの結果が変わる）と記録し直しが要る。bundle の中ではビューポートなどは設定できない。また再生の後はパイプライン・束（バインドグループ）・頂点バッファ・番号のバッファの設定が消えるので、続けて描くなら付け直す（ビューポートは消えない）</li></ul>
+<h3>重い作業を数フレームに分ける</h3>
+<ul><li><strong>何が速くなるか</strong>：画面が止まらない（1フレームの時間が長くなりすぎない）</li><li><strong>WebGL2 / WebGPU とも</strong>：データの読み込みや解析は Web Worker で行い、メインの処理を止めない。GPU への転送は「1フレームにこの量まで」と決めて小分けにし、届いた部品から順に表示する</li><li><strong>大規模 CAD での効きどころ</strong>：数十万部品を一度に GPU へ送ると、その間画面が固まる。少しずつ送れば、読み込み中も操作できる</li><li><strong>注意</strong>：WebGPU のパイプライン作りも重い作業なので、<code>createRenderPipelineAsync</code> を使って待たずに進める（第2章）</li></ul>
+<p><strong>この節の出典</strong></p>
+<ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createRenderBundleEncoder" target="_blank" rel="noopener">MDN GPUDevice.createRenderBundleEncoder()</a></li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=Ude1zZbf20s" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/Ude1zZbf20s/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=Ude1zZbf20s" target="_blank" rel="noopener">WebGL 2: Instanced Drawing</a><span class="vm">Andrew Adamson・13分・2022年</span><p>同じジオメトリーを1回の命令でたくさん描く。まとめ描き（バッチ）との違い、<code>drawArraysInstanced</code>、<code>vertexAttribDivisor</code>。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=8rpfdjksXn8" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/8rpfdjksXn8/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=8rpfdjksXn8" target="_blank" rel="noopener">WebGPU for Beginners: Multiple Objects</a><span class="vm">GetIntoGameDev</span><p>複数のジオメトリーとマテリアルを描く。物ごとのモデル行列を1本のストレージバッファにまとめ、インスタンスの番号で引く。</p></div></li></ul>
+</section>
+<section id="qa"><h2>質問への答え</h2>
+<p>（章を読みながら出た質問と答えを、ここに足していく）</p>
+</section>
+<nav class="bottom"><a href="../ch04/index.html">← 第4章</a><a href="../plan.html">計画</a><a href="../ch06/index.html">第6章 →</a></nav>
+</div>
+</html>

@@ -154,7 +154,7 @@ WebGL2 の `gl.uniform3fv(loc, 数値の並び)` は、ドライバが中で並�
 - **WebGL2 では**：`gl.useProgram`・`gl.enable(gl.BLEND)`・`gl.cullFace` などの呼び出しを、同じ組み合わせの物を続けて描いて減らす
 - **WebGPU では**：「不透明」「半透明」「両面」「線（稜線）」程度のパイプラインだけを用意し、この順に `setPipeline` してから、その種類の物をまとめて描く
 - **大規模 CAD での効きどころ**：部品ごとの違いを、色などの「値」の違いに寄せられれば、数十万の部品が数本のパイプラインに収まる
-- **注意**：材質ごとにパイプラインを作ると、数がすぐ増える。違いは値（uniform や storage）で持たせる
+- **注意**：マテリアルごとにパイプラインを作ると、数がすぐ増える。違いは値（uniform や storage）で持たせる
 
 ### 不透明 → 半透明の順で描き、半透明は深度を書かない
 - **何が速くなるか**：GPU 側。不透明を先に描いて深度を埋めると、後ろに隠れた半透明は深度テストで捨てられる
@@ -188,6 +188,16 @@ WebGL2 の `gl.uniform3fv(loc, 数値の並び)` は、ドライバが中で並�
 - [Chrome：New in WebGPU 131（Clip distances in WGSL）](https://developer.chrome.com/blog/new-in-webgpu-131)
 - [Khronos：WEBGL_clip_cull_distance](https://registry.khronos.org/webgl/extensions/WEBGL_clip_cull_distance/)
 - [MDN GPUDevice.createRenderPipeline()](https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createRenderPipeline)
+
+## 11. 動画
+
+すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。
+
+### WebGL2
+- [WebGL 2: Transparency & Depth](https://www.youtube.com/watch?v=B2z0FhUk8gc)（Andrew Adamson・13分・2022年）：深度バッファの働き、アルファブレンド、描く順（不透明を先に、半透明を奥から手前へ）、同じ面に重なる物の扱い。
+
+### WebGPU
+- [WebGPU for Beginners: Alpha Blending](https://www.youtube.com/watch?v=-mUnWcxXkbc)（GetIntoGameDev）：画面に重ねる表示用のパイプラインを作り、最後に色の出力先へブレンドの設定（演算と係数）を足す。ブレンドの話は後半だけ。
 
 ---
 

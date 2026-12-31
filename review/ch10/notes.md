@@ -96,7 +96,7 @@ WebGPU の `point-list` は、常に1ピクセルの点になる（`gl_PointSize
 - **後処理のパイプラインは効果の数だけ作り置き**：効果を切り替えるのは `setPipeline` 1回で済む。毎フレーム作り直すと、そのたびにシェーダーの変換が走る。
 - **後処理は「描くピクセル数」で効く**：後処理はピクセルごとに1回走る。ぼかしのように1ピクセルで何回も読むものは、横と縦の2回に分ける。小さいテクスチャで描いてから広げる、という手もある。
 - **粒子は CPU に戻さない**：CPU で動かすと、毎フレーム粒子の数だけ JS で計算し、全部を送り直す。計算シェーダーなら、データは GPU に置いたまま。描画は `draw(6, 粒子の数)` の1回。
-- **物が10万個なら、見えない物を描かない**：視錐台（カメラに写る範囲）の外の物を描かないのが一番効く。CPU で10万個を判定すると JS が重い。計算シェーダーで判定し、`drawIndexedIndirect` で描けば、CPU の仕事は「判定を1回頼む」「描画を1回頼む」だけになる。形が何種類もあるなら、形ごとに引数を用意し、その数だけ間接描画を呼ぶ。
+- **物が10万個なら、見えない物を描かない**：視錐台（カメラに写る範囲）の外の物を描かないのが一番効く。CPU で10万個を判定すると JS が重い。計算シェーダーで判定し、`drawIndexedIndirect` で描けば、CPU の仕事は「判定を1回頼む」「描画を1回頼む」だけになる。形が何種類もあるなら、ジオメトリーごとに引数を用意し、その数だけ間接描画を呼ぶ。
 - **間接描画をまとめて1回にする機能**：いくつもの間接描画を1回の呼び出しにまとめる「multi-draw-indirect」は、標準の仕様にはまだ入っていない。Chrome で実験的な機能として試されている段階。今使えるのは、間接描画を形の数だけ呼ぶ形。
 - **影は「光から見た深度」をもう1回描く**：シャドウマップは場面をもう1回描くので、描画の数が倍になる。影を落とす物だけを描く、影の描き先の解像度を必要なだけにする、で抑える。
 
@@ -213,6 +213,17 @@ WebGPU の `point-list` は、常に1ピクセルの点になる（`gl_PointSize
 - [MDN WEBGL_multi_draw](https://developer.mozilla.org/en-US/docs/Web/API/WEBGL_multi_draw)
 - [MDN Transferable objects](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API/Transferable_objects)
 - [WebGL 2.0 仕様（クエリの結果が届く時期）](https://registry.khronos.org/webgl/specs/latest/2.0/)
+
+## 11. 動画
+
+すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。
+
+### WebGL2
+- [WebGL 2: Transform Feedback](https://www.youtube.com/watch?v=ro4bDXcISms)（Andrew Adamson・28分・2022年）：頂点シェーダーの計算結果をバッファへ書き戻す。書き方、バッファの扱い、`fenceSync`。
+
+### WebGPU
+- [WebGPU Compute Shaders Crash Course](https://www.youtube.com/watch?v=47bgA5TQwmc)（arya 3d・20分・2024年）：ストレージバッファ、作業グループの大きさ、`dispatchWorkgroups`。題材は行列計算で、描画の話ではない。
+- [Speaking your GPU's Language! | Indirect Rendering](https://www.youtube.com/watch?v=YS_t3FtnQXw)（Aurailus・16分）：Vulkan と C++ の動画。描画命令の手間、インスタンス描画、間接描画の順に説明していて、考え方は WebGPU でも同じ。
 
 ---
 

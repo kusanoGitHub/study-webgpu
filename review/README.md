@@ -10,6 +10,8 @@
 1. 本の章を読む。分からない所はその場で質問する
 2. 読み終えたら、その章の話題に関係する「描画を速くする施策」の説明を受ける（`chNN/notes.md` の 10 節）
 3. 教本 `chNN/notes.md`（その章を WebGPU に置き換えた解説。全章ぶん先に書いてある）を読む。質問への答えは同じファイルの末尾に足す
+   - 読むときは `chNN/index.html`（`notes.md` から作った写し。動画はサムネイル付き）。`notes.md` を直したら `node review/build.mjs` で作り直す
+   - 11 節に、その章に合う YouTube の動画（WebGL2・WebGPU）を並べてある
 4. 問題を解く（3問 × WebGL2 版・WebGPU 版）→ `chNN/quiz.md`
 5. 採点と解説を受ける → `chNN/quiz.md`
 6. 質問した所・間違えた所を [questions.md](questions.md) に足す
@@ -18,16 +20,16 @@
 
 | 章 | 題 | 読了 | 正答 | ノート | 問題 |
 |---|---|---|---|---|---|
-| 1 | はじめに | | | [教本](ch01/notes.md) | |
-| 2 | 描画 | | | [教本](ch02/notes.md) | |
-| 3 | ライト | | | [教本](ch03/notes.md) | |
-| 4 | カメラ | | | [教本](ch04/notes.md) | |
-| 5 | アニメーション | | | [教本](ch05/notes.md) | |
-| 6 | 色・深度テスト・アルファブレンド | | | [教本](ch06/notes.md) | |
-| 7 | テクスチャ | | | [教本](ch07/notes.md) | |
-| 8 | ピッキング | | | [教本](ch08/notes.md) | |
-| 9 | 総まとめ（車のショールーム） | | | [教本](ch09/notes.md) | |
-| 10 | 応用 | | | [教本](ch10/notes.md) | |
+| 1 | はじめに | | | [教本](ch01/notes.md)・[HTML](ch01/index.html) | |
+| 2 | 描画 | | | [教本](ch02/notes.md)・[HTML](ch02/index.html) | |
+| 3 | ライト | | | [教本](ch03/notes.md)・[HTML](ch03/index.html) | |
+| 4 | カメラ | | | [教本](ch04/notes.md)・[HTML](ch04/index.html) | |
+| 5 | アニメーション | | | [教本](ch05/notes.md)・[HTML](ch05/index.html) | |
+| 6 | 色・深度テスト・アルファブレンド | | | [教本](ch06/notes.md)・[HTML](ch06/index.html) | |
+| 7 | テクスチャ | | | [教本](ch07/notes.md)・[HTML](ch07/index.html) | |
+| 8 | ピッキング | | | [教本](ch08/notes.md)・[HTML](ch08/index.html) | |
+| 9 | 総まとめ（車のショールーム） | | | [教本](ch09/notes.md)・[HTML](ch09/index.html) | |
+| 10 | 応用 | | | [教本](ch10/notes.md)・[HTML](ch10/index.html) | |
 
 ## quiz.md の書き方
 

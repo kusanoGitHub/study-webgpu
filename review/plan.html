@@ -154,7 +154,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li><code>requestAdapter</code> → <code>requestDevice</code> → <code>context.configure</code>（非同期）</li><li>画面の消去は、レンダーパスの <code>loadOp: 'clear'</code> と <code>clearValue</code></li><li>命令は録ってから <code>queue.submit</code> で一括提出（WebGL は呼んだ瞬間に出る）</li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>アダプタとデバイスの違い、コマンドの記録と提出、デバイスを失ったとき（device lost）の扱い。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch01/ch01_01〜05<br>wno.jp/webgpu: first-triangle・clear-color・render-loop・error-scope</div>
+      <div class="foot"><a href="ch01/index.html">教本を開く（ch01/index.html）</a><br>study-webgpu: src/webgpu/ch01/ch01_01〜05<br>wno.jp/webgpu: first-triangle・clear-color・render-loop・error-scope</div>
     </article>
 
     <article class="chap">
@@ -164,7 +164,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li><code>GPUBuffer</code> と用途フラグ、<code>writeBuffer</code></li><li>VAO の代わりに、頂点バッファのレイアウトをパイプラインに書く</li><li>WGSL のシェーダ</li><li><code>draw</code> / <code>drawIndexed</code></li><li>描画モードはパイプラインの <code>topology</code> に固定。<code>LINE_LOOP</code>・<code>TRIANGLE_FAN</code> は無い</li><li>状態を問い合わせる API が無い</li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p><strong>レンダーパイプラインの初登場</strong>。描き方を作るときに固めるので、描画モードを変えるだけで別のパイプラインが要る（Q1 の入口）。線の太さは 1px 固定で、太い線は四角形で描く（Q4）。GLSL と WGSL の書き方の差（Q5）。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch02（ch02_04 描画モード・ch02_05 状態マシン）<br>wno.jp/webgpu: vertex-buffer・index-buffer・vertex-shader・fragment-shader・vertex-index・primitive-topology</div>
+      <div class="foot"><a href="ch02/index.html">教本を開く（ch02/index.html）</a><br>study-webgpu: src/webgpu/ch02（ch02_04 描画モード・ch02_05 状態マシン）<br>wno.jp/webgpu: vertex-buffer・index-buffer・vertex-shader・fragment-shader・vertex-index・primitive-topology</div>
     </article>
 
     <article class="chap">
@@ -174,7 +174,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>uniform はバッファに詰め、bind group で渡す</li><li>varying は、ステージ間の <code>@location</code> 変数</li><li>行列ライブラリは gl-matrix から wgpu-matrix へ</li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>bind group と bind group レイアウト。WGSL の構造体の 16 バイト揃え（study の <code>padding</code> の行がその実例）。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch03<br>wno.jp/webgpu: uniform-buffer・bind-group・interstage-interpolate・lighting</div>
+      <div class="foot"><a href="ch03/index.html">教本を開く（ch03/index.html）</a><br>study-webgpu: src/webgpu/ch03<br>wno.jp/webgpu: uniform-buffer・bind-group・interstage-interpolate・lighting</div>
     </article>
 
     <article class="chap">
@@ -184,7 +184,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>クリップ空間の奥行きが 0〜1（WebGL は −1〜1）なので、投影行列が違う</li><li>深度テクスチャを自分で作り、レンダーパスに付ける</li><li>深度テストの設定はパイプラインに入る</li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>奥行きの範囲の違いと、深度の精度（reversed-Z）。座標が大きいと震える float32 の問題もここで扱う。視錐台の考え方は Q3（カリング）の前提。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch04<br>wno.jp/webgpu: mvp-matrices・depth-test</div>
+      <div class="foot"><a href="ch04/index.html">教本を開く（ch04/index.html）</a><br>study-webgpu: src/webgpu/ch04<br>wno.jp/webgpu: mvp-matrices・depth-test</div>
     </article>
 
     <article class="chap">
@@ -194,7 +194,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>毎コマの <code>writeBuffer</code> をまとめる</li><li>インスタンシングは、storage バッファと <code>instance_index</code>（study で実装済み）</li><li>物ごとのデータは dynamic offset でも引ける</li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p><strong>コンピュートシェーダ</strong>（ボールの動きを GPU で計算する。本の「動かす」に近いのでここ）。storage バッファ、レンダーバンドル。カリングを GPU で計算する入口（Q3）。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch05（5_4 がインスタンシング版）<br>wno.jp/webgpu: instancing・storage-buffer・compute-basics・render-bundle</div>
+      <div class="foot"><a href="ch05/index.html">教本を開く（ch05/index.html）</a><br>study-webgpu: src/webgpu/ch05（5_4 がインスタンシング版）<br>wno.jp/webgpu: instancing・storage-buffer・compute-basics・render-bundle</div>
     </article>
 
     <article class="chap">
@@ -204,7 +204,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>ブレンド・深度・カリングは、全部パイプラインに固定</li><li>不透明用と半透明用で、パイプラインが分かれる</li><li>ライトの配列は storage バッファへ</li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p><strong>パイプライン設計の本題</strong>。数が掛け算で増える問題、<code>override</code> 定数とウーバーシェーダの比較、キャッシュ、<code>createRenderPipelineAsync</code>、切り替えを減らす並べ方（パイプライン → bind group → バッファ）。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch06（6_9 ブレンド・6_10 カリング・6_11 描く順）<br>wno.jp/webgpu: blending・cull-mode・front-facing・override-constants・stencil</div>
+      <div class="foot"><a href="ch06/index.html">教本を開く（ch06/index.html）</a><br>study-webgpu: src/webgpu/ch06（6_9 ブレンド・6_10 カリング・6_11 描く順）<br>wno.jp/webgpu: blending・cull-mode・front-facing・override-constants・stencil</div>
     </article>
 
     <article class="chap">
@@ -214,7 +214,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>テクスチャとサンプラーが別の物（WebGL は <code>texParameter</code> でテクスチャに付く）</li><li><code>copyExternalImageToTexture</code> と上下反転</li><li>キューブは <code>viewDimension: 'cube'</code></li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>ミップマップを自動で作る機能が無いので、自分でパイプラインを書く（study の <code>mipmapPipeline</code>）。テクスチャビュー。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch07（7_3 フィルタとミップマップ）<br>wno.jp/webgpu: texture-sampler・copy-external-image・mipmaps・skybox</div>
+      <div class="foot"><a href="ch07/index.html">教本を開く（ch07/index.html）</a><br>study-webgpu: src/webgpu/ch07（7_3 フィルタとミップマップ）<br>wno.jp/webgpu: texture-sampler・copy-external-image・mipmaps・skybox</div>
     </article>
 
     <article class="chap">
@@ -224,7 +224,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>フレームバッファは無く、レンダーパスにテクスチャビューを付ける</li><li>色ではなく、<code>r32uint</code> に部品 ID を書ける</li><li>読み戻しは <code>copyTextureToBuffer</code> → <code>mapAsync</code></li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>読み戻しが非同期（WebGL の <code>readPixels</code> は止まって待つ）。描き先の形式が違えば別のパイプラインが要る。CAD の部品選択につながる話。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch08/8_1（pickingPipeline）<br>wno.jp/webgpu: render-to-texture・map-async・multiple-render-targets</div>
+      <div class="foot"><a href="ch08/index.html">教本を開く（ch08/index.html）</a><br>study-webgpu: src/webgpu/ch08/8_1（pickingPipeline）<br>wno.jp/webgpu: render-to-texture・map-async・multiple-render-targets</div>
     </article>
 
     <article class="chap">
@@ -234,7 +234,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>多数のモデル × 複数のパイプラインの管理</li><li>bind group を変わる頻度で分ける（1コマ・材質・物）</li><li>パイプラインのレイアウトを共通にする</li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p>描画ループの設計。study の ch09 は物ごとに毎回 <code>setPipeline</code> しているので、並べ替えとまとめた <code>writeBuffer</code> に直すならどうするかを考える。レンダーバンドル。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch09/9_3（triangle / line の2本のパイプライン）<br>wno.jp/webgpu: msaa・render-bundle・timestamp-query</div>
+      <div class="foot"><a href="ch09/index.html">教本を開く（ch09/index.html）</a><br>study-webgpu: src/webgpu/ch09/9_3（triangle / line の2本のパイプライン）<br>wno.jp/webgpu: msaa・render-bundle・timestamp-query</div>
     </article>
 
     <article class="chap">
@@ -244,7 +244,7 @@ section { display: grid; gap: 18px; min-width: 0; }
         <div class="col gpu"><span class="lbl">WebGPU での置き換え</span><ul><li>複数のパスをつなぐ</li><li>点の大きさを指定できないので、四角形をインスタンシングで描く（Q4 の太い線と同じ問題）</li><li>ポストプロセスをコンピュートシェーダで書く手もある</li></ul></div>
       </div>
       <div class="only"><span class="lbl">WebGPU 独自をここで</span><p><strong>GPU 主導の描画</strong>：コンピュートでカリングし、<code>drawIndexedIndirect</code> で描く（Q3）。multi-draw indirect はまだ実験機能。timestamp query で描画時間を測る。GLSL と WGSL の二重管理の選択肢（2本を手で書く・変換ツール・three.js の TSL）（Q5）。</p></div>
-      <div class="foot">study-webgpu: src/webgpu/ch10（10_1 ポストプロセス・10_2 パーティクル・10_4 レイトレーシング）<br>wno.jp/webgpu: multiple-passes・particles・normal-map・shadow-map・indirect-draw・game-of-life・atomics・workgroup-memory・storage-texture</div>
+      <div class="foot"><a href="ch10/index.html">教本を開く（ch10/index.html）</a><br>study-webgpu: src/webgpu/ch10（10_1 ポストプロセス・10_2 パーティクル・10_4 レイトレーシング）<br>wno.jp/webgpu: multiple-passes・particles・normal-map・shadow-map・indirect-draw・game-of-life・atomics・workgroup-memory・storage-texture</div>
     </article>
 
   </div>

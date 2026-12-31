@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ツリー構造と描画リスト</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* 図解の1枚もの。色は plan.html と同じ。段1=保持（緑）、段2=描画用のデータ（黄）、段3=命令（青）で見分ける */
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --s1: #1f7a4d; --s1-soft: #e6f4ec; --s2: #8a6400; --s2-soft: #fbf3d9; --s3: #2d58cc; --s3-soft: #eaf0fd;
+  --hit: #e0352b; --hit-soft: #fde4e1;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    --s1: #6fcf9b; --s1-soft: #14261d; --s2: #e3c15a; --s2-soft: #2a2412; --s3: #86a2ff; --s3-soft: #18203a;
+    --hit: #ff7a70; --hit-soft: #3a1b18;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+  --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+  --s1: #6fcf9b; --s1-soft: #14261d; --s2: #e3c15a; --s2-soft: #2a2412; --s3: #86a2ff; --s3-soft: #18203a;
+  --hit: #ff7a70; --hit-soft: #3a1b18;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.8; padding: 32px 16px 72px; }
+.wrap { max-width: 1080px; margin-inline: auto; display: grid; gap: 44px; }
+h1, h2, h3 { line-height: 1.35; margin: 0; text-wrap: balance; }
+h1 { font-size: 28px; }
+h2 { font-size: 20px; padding-bottom: 6px; border-bottom: 2px solid var(--line); }
+h3 { font-size: 16px; }
+p { margin: 0; }
+a { color: var(--gpu); }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+section { display: grid; gap: 16px; min-width: 0; }
+.lead { color: var(--muted); max-width: 48em; }
+.nav { font-size: 13px; color: var(--muted); }
+.note { font-size: 13px; color: var(--muted); }
+ul { margin: 0; padding-left: 1.3em; }
+
+/* 3段の図 */
+.stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; align-items: start; }
+.stage { background: var(--surface); border: 1px solid var(--line); border-top: 5px solid var(--c); border-radius: 10px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.stage.s1 { --c: var(--s1); --soft: var(--s1-soft); } .stage.s2 { --c: var(--s2); --soft: var(--s2-soft); } .stage.s3 { --c: var(--s3); --soft: var(--s3-soft); }
+.stage .tag { font-family: var(--font-code); font-size: 12px; font-weight: 600; color: var(--c); }
+.stage .what { font-size: 13px; color: var(--muted); }
+.stage .say { font-size: 13px; background: var(--soft); border-radius: 8px; padding: 8px 10px; min-height: 4.2em; }
+.tree, .cmds { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+.tree ul { list-style: none; margin: 0; padding-left: 18px; border-left: 2px solid var(--line); margin-left: 8px; }
+.tree span, .cmds span { display: inline-block; padding: 1px 8px; border-radius: 6px; border: 1px solid transparent; transition: background .2s, border-color .2s; }
+.tree small { color: var(--muted); font-family: var(--font-code); font-size: 11px; }
+.cmds li { padding: 1px 0; }
+.cmds .set { font-weight: 700; color: var(--c); margin-top: 6px; }
+.cmds .draw { padding-left: 16px; font-family: var(--font-code); font-size: 12.5px; }
+.tbl { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; transition: background .2s; }
+th { background: var(--bg); font-weight: 700; white-space: nowrap; }
+.rows td, .rows th { white-space: nowrap; font-size: 12px; padding: 4px 5px; }
+.hit { background: var(--hit-soft) !important; border-color: var(--hit) !important; outline: 0; }
+td.hit { box-shadow: inset 0 0 0 1.5px var(--hit); }
+.drop { text-decoration: line-through; opacity: .45; }
+.moved { background: var(--mark) !important; }
+
+/* 操作のボタン */
+.ops { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops button { font: inherit; font-size: 14px; font-weight: 500; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.ops button[aria-pressed="true"] { border-color: var(--hit); background: var(--hit-soft); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legend i { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+
+/* 車の絵 */
+.car { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.car svg { display: block; width: 100%; max-width: 520px; margin-inline: auto; height: auto; }
+.car text { font-family: var(--font-body); font-size: 12px; fill: var(--muted); }
+
+/* 並べ替えキー */
+.key { display: grid; grid-template-columns: 1.2fr 1.6fr 2fr 2.4fr; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 13px; }
+.key div { padding: 8px 10px; border-right: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.key div:last-child { border-right: 0; }
+.key b { display: block; } .key small { color: var(--muted); }
+.tips { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.tip, .eng { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px; display: grid; gap: 6px; align-content: start; min-width: 0; }
+.tip .car-eg { font-size: 13px; background: var(--mark); border-radius: 6px; padding: 6px 9px; }
+.engs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
+.eng .one { font-weight: 700; }
+.eng .src { font-size: 12px; color: var(--muted); }
+.eng ul { font-size: 13.5px; }
+.cmp td:first-child, .cmp th:first-child { white-space: nowrap; font-weight: 700; background: var(--bg); }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; }
+.pair > div { border-radius: 10px; padding: 12px 14px; font-size: 13.5px; }
+.pair .gl { background: var(--gl-soft); border-left: 4px solid var(--gl); } .pair .gpu { background: var(--gpu-soft); border-left: 4px solid var(--gpu); }
+.sum { background: var(--mark); border-radius: 10px; padding: 14px 16px; font-weight: 500; }
+</style>
+
+<div class="wrap">
+<header style="display:grid;gap:10px">
+  <p class="nav"><a href="index.html">← 第1章の教本</a> ・ <a href="../plan.html">計画</a></p>
+  <h1>ツリー構造と描画リスト — 車で見る3段の構造</h1>
+  <p class="lead">3D を速く描くプログラムは、ほぼどれも「場面の層 → 描画用のデータ → 命令」の3段に分かれている。下の図で、車に操作をしたとき、どの段のどこが書き変わるかを確かめる。</p>
+</header>
+
+<section>
+  <h2>1. 3段の全体図</h2>
+  <div class="car">
+    <svg viewBox="0 0 520 190" role="img" aria-label="車の絵。ボディ、左右のドア、窓ガラス、4つの車輪">
+      <g id="carG">
+        <path d="M40 120 L60 80 Q70 60 110 58 L330 58 Q380 60 410 95 L470 105 Q485 110 485 125 L485 135 L40 135 Z" fill="#c94a3a" stroke="#7d2c22" stroke-width="2"/>
+        <g id="doorG"><rect x="170" y="66" width="110" height="64" rx="4" fill="#d9695b" stroke="#7d2c22" stroke-width="2" id="doorShape"/>
+        <rect x="180" y="72" width="90" height="26" rx="3" fill="#9fd3ee" fill-opacity=".6" stroke="#3b7a99" id="glassShape"/></g>
+        <circle cx="120" cy="138" r="26" fill="#2b2f36"/><circle cx="120" cy="138" r="10" fill="#aab1bd"/>
+        <circle cx="400" cy="138" r="26" fill="#2b2f36"/><circle cx="400" cy="138" r="10" fill="#aab1bd"/>
+      </g>
+      <text x="225" y="22" text-anchor="middle">ドア左（組立品）＝ ドアの板 ＋ 窓ガラス</text><line x1="225" y1="27" x2="225" y2="64" stroke="currentColor" stroke-opacity=".4"/>
+      <text x="80" y="42" text-anchor="middle">ボディ</text>
+      <text x="120" y="184" text-anchor="middle">車輪 ×4</text>
+    </svg>
+  </div>
+
+  <div class="ops" id="ops" role="group" aria-label="車への操作">
+    <button data-op="none" aria-pressed="true">何もしない</button>
+    <button data-op="door">左のドアを開ける</button>
+    <button data-op="move">車全体を動かす</button>
+    <button data-op="view">視点を回す</button>
+    <button data-op="hide">左のドアを非表示にする</button>
+  </div>
+  <div class="legend"><span><i style="background:var(--hit-soft);border:1.5px solid var(--hit)"></i>書き変わる所</span><span><i style="background:var(--mark)"></i>順番が変わる所</span><span><s>打ち消し</s>＝命令が出なくなる</span></div>
+
+  <div class="stages">
+    <div class="stage s1">
+      <span class="tag">段1 ・ 保持</span>
+      <h3>場面の層（ツリー構造）</h3>
+      <p class="what">人とアプリが編集する。親子関係・名前・位置・表示を持つ。子をまとめる物が組立品、末端が部品。</p>
+      <ul class="tree">
+        <li><span data-k="t-car">車 <small>組立品・位置</small></span>
+          <ul>
+            <li><span data-k="t-body">ボディ</span></li>
+            <li><span data-k="t-dl">ドア左 <small>組立品・回転・表示</small></span><ul><li><span data-k="t-pl">ドアの板 左</span></li><li><span data-k="t-gl">窓ガラス左</span></li></ul></li>
+            <li><span data-k="t-dr">ドア右 <small>組立品</small></span><ul><li><span data-k="t-pr">ドアの板 右</span></li><li><span data-k="t-gr">窓ガラス右</span></li></ul></li>
+            <li><span data-k="t-w">車輪 ×4</span></li>
+          </ul>
+        </li>
+      </ul>
+      <p class="say" id="say1"></p>
+    </div>
+
+    <div class="stage s2">
+      <span class="tag">段2 ・ 保持</span>
+      <h3>描画用のデータ（横一列）</h3>
+      <p class="what">描くのに要る物だけ。行になるのは部品だけで、組立品の行は無い。行列は計算済み。</p>
+      <div class="tbl"><table class="rows">
+        <tr><th>部品</th><th>ジオメトリー</th><th>マテリアル</th><th>行列</th><th>包む球</th><th>表示</th></tr>
+        <tr><td>ボディ</td><td>ボディ</td><td>塗装</td><td data-k="m-body">M0</td><td data-k="b-body">球0</td><td>○</td></tr>
+        <tr><td>ドアの板 左</td><td>ドアの板</td><td>塗装</td><td data-k="m-dl">M1</td><td data-k="b-dl">球1</td><td data-k="v-dl">○</td></tr>
+        <tr><td>ドアの板 右</td><td>ドアの板</td><td>塗装</td><td data-k="m-dr">M2</td><td data-k="b-dr">球2</td><td>○</td></tr>
+        <tr><td>窓ガラス左</td><td>窓</td><td>ガラス</td><td data-k="m-gl">M3</td><td data-k="b-gl">球3</td><td data-k="v-gl">○</td></tr>
+        <tr><td>窓ガラス右</td><td>窓</td><td>ガラス</td><td data-k="m-gr">M4</td><td data-k="b-gr">球4</td><td>○</td></tr>
+        <tr><td>車輪 ×4</td><td>車輪</td><td>ゴム</td><td data-k="m-w">M5〜M8</td><td data-k="b-w">球5〜8</td><td>○</td></tr>
+      </table></div>
+      <p class="say" id="say2"></p>
+    </div>
+
+    <div class="stage s3">
+      <span class="tag">段3 ・ 即時</span>
+      <h3>命令（並べ替え済み）</h3>
+      <p class="what">段2 を、切り替えが少ない順に並べて、WebGL / WebGPU の命令にする。</p>
+      <ul class="cmds">
+        <li class="set">不透明のパイプラインにする</li>
+        <li class="set" style="padding-left:8px">マテリアル「塗装」にする</li>
+        <li class="draw"><span data-k="c-body">描く ボディ</span></li>
+        <li class="draw"><span data-k="c-dl">描く ドアの板 左</span></li>
+        <li class="draw"><span data-k="c-dr">描く ドアの板 右</span></li>
+        <li class="set" style="padding-left:8px">マテリアル「ゴム」にする</li>
+        <li class="draw"><span data-k="c-w">描く 車輪（1回で4個）</span></li>
+        <li class="set">半透明のパイプラインにする</li>
+        <li class="set" style="padding-left:8px">マテリアル「ガラス」にする</li>
+        <li class="draw"><span data-k="c-g1">描く 窓ガラス（奥の方）</span></li>
+        <li class="draw"><span data-k="c-g2">描く 窓ガラス（手前の方）</span></li>
+      </ul>
+      <p class="say" id="say3"></p>
+    </div>
+  </div>
+  <p class="sum" id="sayAll"></p>
+</section>
+
+<section>
+  <h2>2. 3段の役割</h2>
+  <div class="tbl"><table class="cmp">
+    <tr><th></th><th>段1 場面の層</th><th>段2 描画用のデータ</th><th>段3 命令</th></tr>
+    <tr><td>誰のための形か</td><td>人とアプリ（編集しやすい）</td><td>CPU（まとめて速く処理できる）</td><td>GPU（切り替えが少ない）</td></tr>
+    <tr><td>ジオメトリー</td><td>親子関係のあるツリー</td><td>横一列の配列</td><td>並べ替えた命令の列</td></tr>
+    <tr><td>車の例</td><td>組立品「ドア左」を 60 度回すと書くだけで、その下のドアの板と窓ガラスも付いてくる</td><td>ドアの板 左と窓ガラス左の行列を、親と掛けて計算済みにしておく</td><td>塗装の部品を続けて描き、ガラスは最後に奥から描く</td></tr>
+    <tr><td>作り直す時機</td><td>編集されたとき</td><td>変更があった行だけ</td><td>視点か表示が変わったとき（同じなら使い回す）</td></tr>
+    <tr><td>保持か即時か</td><td>保持（編集用のツリー。自分で作る）</td><td>保持（描画用の一覧表。自分で作り、変わった行だけ直す）</td><td>即時（毎フレーム、API に命令を出し直す）</td></tr>
+  </table></div>
+  <div class="pair">
+    <div class="gl"><b>WebGL2 での段3</b><br><code>gl.useProgram</code> → <code>gl.bindVertexArray</code> → uniform を送る → <code>gl.drawElements</code>。車輪は <code>gl.drawElementsInstanced</code> で1回。</div>
+    <div class="gpu"><b>WebGPU での段3</b><br><code>pass.setPipeline</code> → <code>pass.setBindGroup</code> → <code>pass.setVertexBuffer</code> → <code>pass.drawIndexed</code>。段2 の行列の配列は、そのまま1つの GPU バッファーに書き込める。変わらない命令の列はレンダーバンドルに録っておける。</div>
+  </div>
+</section>
+
+<section>
+  <h2>3. どのエンジンにもある4つの工夫</h2>
+  <div class="tips">
+    <div class="tip"><h3>並べ替えキー</h3><p>層・パイプライン・マテリアル・奥行きを1つの整数に詰め、その整数の大小で並べ替える。</p><p class="car-eg">車：塗装の3部品が隣り合い、マテリアルの切り替えが1回で済む。</p></div>
+    <div class="tip"><h3>変更があった所だけ作り直す</h3><p>動かない部品の行は、前のフレームのまま使う。</p><p class="car-eg">車：ドアを開けても、書き変わるのはドアの板 左と窓ガラス左の2行だけ。</p></div>
+    <div class="tip"><h3>種類ごとの配列で持つ</h3><p>行列だけの配列、包む球だけの配列、のように分ける。同じ計算を端から端まで続けて行える。</p><p class="car-eg">車：視錐台との比較は「包む球」の列だけを読めば済む。</p></div>
+    <div class="tip"><h3>まとめる単位を先に決める</h3><p>同じジオメトリーはインスタンシング、違うジオメトリーは1つのバッファーに詰めて一覧で描く。</p><p class="car-eg">車：車輪4個は描画命令1回。ボルト20本も1回。</p></div>
+  </div>
+  <h3>並べ替えキーの例</h3>
+  <div class="key">
+    <div><b>層</b><small>不透明 → 半透明</small></div>
+    <div><b>パイプライン</b><small>切り替えが最も重い</small></div>
+    <div><b>マテリアル</b><small>同じマテリアルを隣に</small></div>
+    <div><b>奥行き</b><small>不透明は手前から、半透明は奥から</small></div>
+  </div>
+  <p class="note">左にある項目ほど優先される。Filament は実際に 64 ビットの整数1つにこの種の情報を詰めている（下の 4 節）。</p>
+</section>
+
+<section>
+  <h2>4. エンジンごとの違い</h2>
+  <p class="lead">3段に分かれる点は同じ。違うのは「段2 を毎フレーム作り直すか、取っておくか」と「まとめる作業を誰がやるか」。</p>
+  <div class="engs">
+    <div class="eng"><h3>three.js</h3><p class="one">段2 を毎フレーム、ツリーをたどって全部作り直す。</p>
+      <ul><li>段1：親子関係のあるツリー（<code>Object3D</code>）</li><li>段2：<code>projectObject</code> が作る描画リスト。前のフレームの物は使わない</li><li>選別：メッシュ1個ずつ、包む球で CPU が判定</li><li>並べ替え：比較関数（グループ順 → <code>renderOrder</code> → マテリアルの番号 → 奥行き）</li><li>まとめる：自動ではしない。<code>InstancedMesh</code>・<code>BatchedMesh</code> を自分で使う</li></ul>
+      <p class="src">r168・r188 のソースで確認（WebGL 用のレンダラー）</p></div>
+    <div class="eng"><h3>CesiumJS</h3><p class="one">部品が「描画コマンド」を持ち続け、毎フレーム一覧に積む。</p>
+      <ul><li>段1：プリミティブの集まり（<code>PrimitiveCollection</code>）</li><li>段2：<code>DrawCommand</code>。頂点・シェーダー・uniform・描画設定・包む形を1つに持つ。部品が作って取っておき、毎フレーム <code>frameState.commandList</code> に積む</li><li>選別：コマンド1個ずつ、視錐台と、地球の陰に隠れるかで CPU が判定</li><li>独自の点：奥行きの範囲が広いので、視錐台を手前から奥へ複数に分け、コマンドを振り分ける</li><li>独自の点：元のコマンドから、ピッキング用・深度用・影用のコマンドを派生させる</li><li>並べ替え：半透明を距離で並べ替える</li></ul>
+      <p class="src">GitHub の main のソースで確認（2026-12-31）。不透明の並べ替えは、読んだ範囲では見つからなかった</p></div>
+    <div class="eng"><h3>Filament</h3><p class="one">種類ごとの配列と、64 ビットの並べ替えキー。</p>
+      <ul><li>段1：エンティティと、それに付ける部品（変換・描画など）</li><li>段2：種類ごとの配列。包む箱の中心を x・y・z の別々の配列に分け、選別をまとめて計算する。フレームをまたぐ元の配列から、そのフレーム用へ写す</li><li>段3：コマンド1個に 64 ビットのキー。不透明は「優先度 → 奥行きの区分 → マテリアルの番号」、半透明は「優先度 → 距離 → 重ね順」</li><li>まとめる：並べ替えのあと、隣り合う同じ物を自動でインスタンシングにまとめる</li></ul>
+      <p class="src">GitHub の main のソース（<code>RenderPass.h</code>・<code>Scene.h</code>・<code>Scene.cpp</code>）で確認（2026-12-31）</p></div>
+    <div class="eng"><h3>Bevy</h3><p class="one">場面用と描画用で、データの世界そのものを2つに分ける。</p>
+      <ul><li>段1：メインの世界（ゲームの処理が触る）</li><li>段2：描画の世界。毎フレーム「取り出す」段でメインの世界から写す</li><li>段の名前が明示されている：取り出す → 並べる（queue）→ 並べ替え → 準備（バッファーとバインドグループを作る）→ 描く</li><li>並べ替え：1個ずつ並べ替える相と、「同じ物の箱」に分ける相の2種類がある。箱は取っておき、見えなくなった物や相が変わった物だけ取り除く</li><li>まとめる：GPU 側で前処理（計算シェーダー）と間接描画を使う経路がある</li></ul>
+      <p class="src">GitHub の main のソース（<code>bevy_render</code>）で確認（2026-12-31）</p></div>
+    <div class="eng"><h3>Unreal Engine</h3><p class="one">動かない物の命令は、場面に足した時に作って取っておく。</p>
+      <ul><li>段1：ゲーム側の部品（<code>UPrimitiveComponent</code>）</li><li>段2：描画スレッド側の写し（<code>FPrimitiveSceneProxy</code>）→ <code>FMeshBatch</code> → <code>FMeshDrawCommand</code>（シェーダー・結び付ける資源・描画の引数を持つ、状態に頼らない記述）</li><li>取っておく：動かないメッシュは、場面に足した時に命令を作り、毎フレームは選ぶだけ。粒子などは毎フレーム作る</li><li>まとめる：結び付ける資源がすべて同じ命令を、自動でインスタンシングにまとめる。部品ごとの値は場面全体の1つのバッファー（GPUScene）に置き、番号で引く</li><li>注意点：命令が読む値（空の光など）が変わると、取っておいた命令を作り直す。重い処理</li></ul>
+      <p class="src">公式ドキュメント「Mesh Drawing Pipeline」（5.9）で確認（2026-12-31）。並べ替えキーの中身は、この文書には書かれていない</p></div>
+  </div>
+
+  <h3>比べる表</h3>
+  <div class="tbl"><table class="cmp">
+    <tr><th></th><th>three.js</th><th>CesiumJS</th><th>Filament</th><th>Bevy</th><th>Unreal Engine</th></tr>
+    <tr><td>段2 の扱い</td><td>毎フレーム全部作り直す</td><td>コマンドは取っておき、毎フレーム積み直す</td><td>元の配列からフレーム用に写す</td><td>描画の世界へ写す。箱は取っておく</td><td>動かない物は取っておく</td></tr>
+    <tr><td>選別</td><td>CPU・1個ずつ</td><td>CPU・1個ずつ（地球の陰も見る）</td><td>CPU・配列でまとめて</td><td>GPU で行う経路あり</td><td>文書に記述なし</td></tr>
+    <tr><td>並べ替え</td><td>比較関数</td><td>半透明を距離で</td><td>64 ビットのキー</td><td>並べ替える相と、箱に分ける相</td><td>文書に記述なし</td></tr>
+    <tr><td>自動でまとめる</td><td>しない</td><td>読んだ範囲では無し</td><td>する（隣り合う同じ物）</td><td>する</td><td>する（資源が同じ命令）</td></tr>
+  </table></div>
+  <p class="note">「読んだ範囲では無し」「文書に記述なし」は、確かめられなかったという意味で、機能が無いという意味ではない。</p>
+</section>
+
+<section>
+  <h2>5. CAD のビューアーに当てはめると</h2>
+  <ul>
+    <li>部品のほとんどは動かない。だから Unreal Engine の「動かない物の命令は取っておく」が最も効く形になる</li>
+    <li>同じボルトやナットが大量にある。だから Filament や Unreal Engine の「同じ物を自動でまとめる」が効く</li>
+    <li>部品が多すぎて CPU の選別が間に合わなくなったら、Bevy のように選別を GPU に移す（WebGPU なら計算シェーダーと間接描画）</li>
+    <li>three.js の「毎フレーム全部作り直す」は、部品が少ないうちは単純で壊れにくいが、部品の数に比例して重くなる</li>
+  </ul>
+  <p class="sum">一言で言うなら：場面の層と描画用のデータを分け、変更があった所だけ描画用のデータを作り直し、命令は切り替えが少ない順に並べて出す。</p>
+</section>
+
+<section>
+  <h2>6. 続き</h2>
+  <ul>
+    <li><a href="draw-structure-code.html">3段の構造をコードにする</a>：フォルダーの分け方、各ファイルの責務、依存の向き、WebGL2 と WebGPU の呼び出し</li>
+    <li>参考動画：<a href="https://www.youtube.com/watch?v=XqpQ549I7AM&t=256s">【歴史】オブジェクト指向は失敗だったのか（直也テック・日本語）4:16〜</a>。「外側は人間に分かりやすく、内側はコンピューターに都合よく」。3段に分ける理由の説明になっている</li>
+  </ul>
+</section>
+</div>
+
+<script>
+// 操作ごとに「どの段のどこが書き変わるか」を持つ。hit=書き変わる、moved=順番が変わる、drop=命令が出なくなる
+const OPS = {
+  none: { hit: [], moved: [], drop: [],
+    say: ['何も書き変わらない。', '何も書き変わらない。', '命令の列は前のフレームと同じ。', '何も変わっていないなら、描き直す必要がない。前の絵をそのまま見せておけばよい（第1章の「必要なときだけ描く」）。'] },
+  door: { hit: ['t-dl', 'm-dl', 'b-dl', 'm-gl', 'b-gl'], moved: [], drop: [],
+    say: ['組立品「ドア左」の「回転」を1か所書き換えるだけ。その下のドアの板と窓ガラスには触らない。', 'ドア左の下にある部品、ドアの板 左と窓ガラス左の2行だけ、行列と包む球を計算し直す。残りの行はそのまま。', '命令の列は変わらない。同じ命令が、新しい行列を読んで描く。', 'ツリー構造のおかげで書き換えは1か所。横一列のおかげで計算は2行だけ。両方を持つ理由がここにある。'] },
+  move: { hit: ['t-car', 'm-body', 'b-body', 'm-dl', 'b-dl', 'm-dr', 'b-dr', 'm-gl', 'b-gl', 'm-gr', 'b-gr', 'm-w', 'b-w'], moved: [], drop: [],
+    say: ['組立品「車」の「位置」を1か所書き換えるだけ。', '車の下にある全部の部品の行で、行列と包む球を計算し直す。', '命令の列は変わらない。', '組立品を動かすと、その下の部品の行は全部計算し直しになる。それでも他の車（別のツリー）の行には触らない。'] },
+  view: { hit: [], moved: ['c-g1', 'c-g2'], drop: [],
+    say: ['何も書き変わらない。視点は場面の部品ではない。', '部品の行列は変わらない。変わるのは視点の行列1つだけ（全部品で共有）。', '半透明の窓ガラスは奥から描くので、順番が入れ替わることがある。画面の外に出た部品は命令から外れる。', '視点を回しても、部品ごとのデータは作り直さない。three.js はここでも全部品の行列を計算し直す（既定の設定）。'] },
+  hide: { hit: ['t-dl', 'v-dl', 'v-gl'], moved: [], drop: ['c-dl', 'c-g2'],
+    say: ['組立品「ドア左」の「表示」を1か所書き換えるだけ。', 'ドア左の下にあるドアの板 左と窓ガラス左の「表示」が × になる。', 'その2つの命令が出なくなる。残りの順番は変わらない。', '組立品を消すと、その下の部品が一緒に消える。これがツリー構造の働き。段2 では「表示」の列を見るだけで外せる。'] },
+};
+const $ = (s) => document.querySelector(s);
+const car = $('#carG'), door = $('#doorG');
+function apply(op) {
+  const o = OPS[op];
+  document.querySelectorAll('[data-k]').forEach((el) => {
+    const k = el.dataset.k;
+    el.classList.toggle('hit', o.hit.includes(k));
+    el.classList.toggle('moved', o.moved.includes(k));
+    el.classList.toggle('drop', o.drop.includes(k));
+    if (k === 'v-dl' || k === 'v-gl') el.textContent = op === 'hide' ? '×' : '○';
+  });
+  ['#say1', '#say2', '#say3', '#sayAll'].forEach((id, i) => { $(id).textContent = o.say[i]; });
+  document.querySelectorAll('#ops button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.op === op)));
+  // 車の絵も操作に合わせる
+  car.setAttribute('transform', op === 'move' ? 'translate(24 0)' : op === 'view' ? 'translate(520 0) scale(-1 1)' : '');
+  door.setAttribute('transform', op === 'door' ? 'translate(0 -6) skewX(-14)' : '');
+  door.setAttribute('opacity', op === 'hide' ? '.15' : '1');
+}
+$('#ops').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) apply(b.dataset.op); });
+apply('none');
+</script>
+</html>

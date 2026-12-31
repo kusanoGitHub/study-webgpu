@@ -165,10 +165,10 @@ WebGPU のテクスチャは、作るときに大きさ・形式・mip の数・
 - **大規模 CAD での効きどころ**：全体を引きで見る時間が長いので、遠くの部品のテクスチャ読み込みが軽くなる
 - **注意**：メモリは元の約 4/3 倍になる
 
-### テクスチャではなく「材質の表」にして部品を結合する
+### テクスチャではなく「マテリアルの表」にして部品を結合する
 - **何が速くなるか**：CPU 側。描画の命令の回数が大きく減る
-- **WebGL2 では**：部品の頂点に材質の番号を持たせ、色の表を uniform の配列か、小さなテクスチャ（1ピクセル＝1材質）に入れて番号で引く
-- **WebGPU では**：色の表を storage バッファに入れ、頂点の材質番号（またはインスタンス番号）で引く
+- **WebGL2 では**：部品の頂点にマテリアルの番号を持たせ、色の表を uniform の配列か、小さなテクスチャ（1ピクセル＝1マテリアル）に入れて番号で引く
+- **WebGPU では**：色の表を storage バッファに入れ、頂点のマテリアル番号（またはインスタンス番号）で引く
 - **大規模 CAD での効きどころ**：色が違うだけの部品は、ジオメトリを結合して1回の描画にできる。色を変えるときは表の1項目を書き換えるだけで済む
 - **注意**：結合すると部品単位で隠す・動かすのが難しくなる。部品の番号から表を引いて「表示しない」を表すなど、結合後も部品を区別できる作りにしておく
 
@@ -176,6 +176,16 @@ WebGPU のテクスチャは、作るときに大きさ・形式・mip の数・
 - [WebGPU 仕様：上限値の表（maxTextureArrayLayers）と機能の一覧](https://www.w3.org/TR/webgpu/)
 - [MDN WEBGL_compressed_texture_s3tc](https://developer.mozilla.org/en-US/docs/Web/API/WEBGL_compressed_texture_s3tc)
 - [Khronos：KTX と Basis Universal](https://www.khronos.org/ktx/)
+
+## 11. 動画
+
+すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。
+
+### WebGL2
+- [WebGL 2: Mipmaps](https://www.youtube.com/watch?v=ocGDNM0AL3c)（Andrew Adamson・11分・2022年）：ミップマップが何を解決するか、作り方、縮小時のフィルターの選び方。
+
+### WebGPU
+- [WebGPU for Beginners 08: Textures](https://www.youtube.com/watch?v=QubvRWJHTCA)（GetIntoGameDev）：画像を `createImageBitmap` で読み、`copyExternalImageToTexture` でテクスチャへ写し、ビューとサンプラーをバインドグループに入れて、シェーダーで `textureSample` する。
 
 ---
 
