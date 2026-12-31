@@ -70,7 +70,7 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <div class="wrap">
 <nav class="top"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 <h1>第2章 描画 — 質問への答え</h1>
-<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li></ul>
+<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li><li><a href="#qa">WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</a></li></ul>
 <p>章を読みながら出た質問と、その答え。教本（<a href="index.html">notes.md</a>）の続き。新しい質問は末尾に足す。</p>
 <section id="qa"><h2>「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</h2>
 <p>「三角形（と点・線）を、画面のピクセルに塗り分けるだけの装置」という意味。3D のことは何も知らない。</p>
@@ -90,6 +90,13 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <ul><li><strong>大きなバッファー1本に詰める</strong>：全部のジオメトリーを1本の頂点バッファーに入れ、<code>setVertexBuffer</code> は1回だけ。どのジオメトリーかは <code>drawIndexed</code> の <code>firstIndex</code>・<code>baseVertex</code> で指す（第2章の施策「大きなバッファ1本に詰めて、位置をずらして使う」）</li><li><strong><code>GPURenderBundle</code></strong>：<code>setPipeline</code>・<code>setVertexBuffer</code>・<code>drawIndexed</code> の並びを記録しておき、毎フレーム <code>pass.executeBundles()</code> で流す</li><li><strong>頂点を自分で読む（vertex pulling）</strong>：頂点バッファーを使わず、ストレージバッファーに頂点を入れ、頂点シェーダーが番号（<code>@builtin(vertex_index)</code>）で読む。パイプラインの <code>vertex.buffers</code> が空になり、頂点の並びの違いでパイプラインが分かれなくなる</li></ul>
 <p><strong>WebGL2 で同じことをするなら</strong></p>
 <ul><li>ジオメトリーごとに VAO を1つ作り、読み込み時に設定しておく。描くときは <code>gl.bindVertexArray(vao)</code> → <code>gl.drawElements</code> だけにする</li><li>1本のバッファーに詰めた場合は、VAO も1つで済み、<code>gl.drawElementsInstanced</code> や <code>WEBGL_multi_draw</code> で位置をずらして描く</li></ul>
+</section>
+<section id="qa"><h2>WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</h2>
+<p>VAO を使うこと自体は前提と思ってよい。WebGL2 では VAO が標準の機能で、使わない理由はほぼ無い。選べるのは「VAO を使うかどうか」ではなく、「VAO をいくつ作るか」と「頂点をどこから読むか」。</p>
+<div class="scroll"><table><thead><tr><th>やり方</th><th>中身</th><th>向いている場面</th></tr></thead><tbody><tr><td>VAO を使わない</td><td>既定の VAO 1つに、物を描くたびに <code>gl.bindBuffer</code>・<code>gl.vertexAttribPointer</code> を設定し直す</td><td>物が数個の小さなデモだけ。遅いので実際には使わない</td></tr><tr><td>ジオメトリーごとに VAO</td><td>読み込み時に VAO を作って設定しておき、描くときは <code>gl.bindVertexArray</code> だけ</td><td>基本の形。本もこれ</td></tr><tr><td>1本のバッファーに詰めて、VAO を1つ</td><td>全部のジオメトリーを1本の頂点バッファーに入れる。VAO の切り替えが無くなり、<code>WEBGL_multi_draw</code> でまとめて描ける</td><td>部品が多い場面</td></tr><tr><td>頂点をテクスチャから読む</td><td>頂点の値を浮動小数のテクスチャに入れ、頂点シェーダーが <code>gl_VertexID</code> を番号にして <code>texelFetch</code> で読む。属性を使わないので、VAO は空のもの1つで済む</td><td>頂点の並びが違う物を1回の命令で描きたいとき。WebGPU の「頂点を自分で読む」の WebGL2 版</td></tr></tbody></table></div>
+<ul><li><strong>1本に詰めるときの注意</strong>：WebGL2 には <code>drawElementsBaseVertex</code>（番号に足す値を描くときに渡す）が無い。番号バッファーの値を、詰めた位置の分だけ先に足しておく。足す値を渡せる拡張（<code>WEBGL_draw_instanced_base_vertex_base_instance</code>）はあるが、使えるブラウザーが少ない</li><li><strong>インスタンシングも VAO の中</strong>：部品ごとの行列などを属性で渡すときは、<code>gl.vertexAttribDivisor(場所, 1)</code> を VAO に覚えさせる</li><li><strong>WebGPU との違い</strong>：WebGPU はストレージバッファーを頂点シェーダーから読めるので、頂点を自分で読むやり方が素直に書ける。WebGL2 にストレージバッファーは無いので、テクスチャで代わりをする（uniform バッファーは大きさの上限が小さく、頂点の置き場には向かない）</li></ul>
+<p><strong>速さとの関係</strong></p>
+<ul><li>VAO が減らすのは「描く1回ごとの設定の呼び出し」。VAO を使ったあとに効くのは、描く回数そのものを減らすこと（ジオメトリーの結合、インスタンシング、<code>WEBGL_multi_draw</code>）。第2章の施策 10 節を参照</li></ul>
 </section>
 <nav class="bottom"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 </div>
