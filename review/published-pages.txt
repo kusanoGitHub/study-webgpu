@@ -1,0 +1,4 @@
+# GitHub Pages で公開するページ（リポジトリの先頭からのパス。1行に1つ）
+# ここに無いファイルは Pages では開けない。足したら review/publish.sh を実行する
+review/ch01/draw-structure.html
+review/ch01/draw-structure-code.html
