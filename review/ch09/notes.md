@@ -212,9 +212,3 @@ WebGL2 は属性 `antialias: true` で、画面のバッファが自動で多重
 
 ### WebGPU
 - [WebGPU (56): Anti-Aliasing: MSAA](https://www.youtube.com/watch?v=lQdNdLEUB4M)（Dr. Xu・18分・2022年）：サンプル数 4 のテクスチャに描き、`resolveTarget` で画面へ写す。コードを貼りながら進む形式で、2022年のコード。
-
----
-
-## 質問への答え
-
-（章を読みながら出た質問と答えを、ここに足していく）

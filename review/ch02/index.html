@@ -66,11 +66,11 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
   .video { grid-template-columns: 1fr; }
 }
 </style>
-<!-- notes.md から build.mjs で作った写し。直すときは notes.md を直して作り直す -->
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
 <div class="wrap">
 <nav class="top"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 <h1>第2章 描画 — WebGPU に置き換える</h1>
-<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li><li><a href="#qa">質問への答え</a></li></ul>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
 <p>対応するコード：<code>src/webgl2/ch02/</code>（01_square 〜 09_ajax-car-final）と <code>src/webgpu/ch02/</code>（06_cone は無い。03_square-vao はコメントだけ）</p>
 <section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
 <p>WebGL2 は「バッファを作り、属性の読み方を教え、描くときに <code>drawElements(gl.TRIANGLES, …)</code> で形を指定する」。<br>WebGPU は「シェーダー・頂点の読み方・形（三角形か線か）・深度・ブレンド・描き先の形式を、<strong>パイプライン</strong>という1つの変えられない部品に先に焼き込み、描くときはそれを選ぶだけ」。<br>描画の速さを決める一番大きな違いが、この章で出てくる。</p>
@@ -158,18 +158,6 @@ pass.drawIndexed(indexCount);</code></pre>
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=R2Y6vb3z_Hw" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/R2Y6vb3z_Hw/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=R2Y6vb3z_Hw" target="_blank" rel="noopener">WebGL 2: Vertex Array Objects</a><span class="vm">Andrew Adamson・11分・2022年</span><p>VAO が何を覚えているか、使う関数は5つだけ、という説明。</p></div></li></ul>
 <h3 class="gpu">WebGPU</h3>
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=ynC-EaL3bp8" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/ynC-EaL3bp8/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=ynC-EaL3bp8" target="_blank" rel="noopener">The Rendering Pipeline – WebGPU Triangle Tutorial 6</a><span class="vm">Carmen's Graphics Blog・9分・2023年</span><p><code>createRenderPipeline</code> に渡す項目（layout・vertex・fragment・primitive）を1つずつ説明する。</p></div></li><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=1p1Ba2wXOvw" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/1p1Ba2wXOvw/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=1p1Ba2wXOvw" target="_blank" rel="noopener">WebGPU (52): Create Different Objects using Different Pipelines</a><span class="vm">Dr. Xu・14分・2022年</span><p>立方体用と球用に、パイプラインとバインドグループを2組作り、1つのレンダーパスで順に描く。入口向けで、種類が増えたときの並べ方の話は無い。2022年の動画なので、シェーダーの書き方が今と違う所がありうる。</p></div></li></ul>
-</section>
-<section id="qa"><h2>質問への答え</h2>
-<p>（章を読みながら出た質問と答えを、ここに足していく）</p>
-<h3>「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</h3>
-<p>「三角形（と点・線）を、画面のピクセルに塗り分けるだけの装置」という意味。3D のことは何も知らない。</p>
-<ul><li><strong>ラスタライズ</strong>：「この三角形は、どのピクセルを覆うか」を決めること。ラスター＝ピクセルの格子</li><li><strong>WebGL がしてくれること</strong>：頂点シェーダーが出した座標（クリップ空間。画面の中が −1〜1 の範囲）で三角形を組み、覆うピクセルを決め、頂点の値をピクセルごとに補間して、フラグメントシェーダーに渡す。その後、深度テストとブレンドをして描き先に書く</li><li><strong>WebGL がしてくれないこと</strong>：カメラ、ライト、3D の物、行列。どれも自分でシェーダーと JS に書く。本の第3章（ライト）・第4章（カメラ）がそれに当たる</li><li><strong>流れ</strong>：頂点シェーダー → 三角形を組む → ラスタライズ（覆うピクセルを決め、値を補間）→ フラグメントシェーダー → 深度テスト・ブレンド → 描き先</li><li><strong>ほかの描き方との違い</strong>：レイトレーシングは、ピクセルから光線を飛ばして当たる物を探す。ラスタライズは逆に、三角形からピクセルを決める。三角形が多くても速いので、リアルタイムの描画はほぼラスタライズ</li></ul>
-<p><strong>WebGL2</strong></p>
-<ul><li>上の流れがそのまま <code>gl.drawArrays</code> / <code>gl.drawElements</code> の中で起きる。シェーダーは2つ（頂点・フラグメント）だけで、ほかは決まった処理を設定で切り替える（<code>gl.enable(gl.DEPTH_TEST)</code>、<code>gl.blendFunc</code> など）</li></ul>
-<p><strong>WebGPU</strong></p>
-<ul><li>描画パイプライン（<code>createRenderPipeline</code>）が同じラスタライズの流れ。<code>primitive</code>（三角形か線か、裏面を描くか）、<code>depthStencil</code>、<code>fragment.targets[].blend</code> で設定する</li><li>それに加えて、ラスタライズを通らない<strong>計算パイプライン</strong>（<code>createComputePipeline</code>）がある。ピクセルではなく、ただの配列を GPU で計算する。見える物を絞る計算（カリング）などに使える</li><li>WebGPU の標準には、レイトレーシング専用の機能は無い</li></ul>
-<p><strong>速さとの関係</strong></p>
-<ul><li><strong>ピクセルの数で重くなる</strong>：フラグメントシェーダーは、三角形が覆うピクセルの数だけ動く。解像度を上げる、重なった物を何度も塗る（オーバードロー）と重くなる。不透明な物を手前から描くと、深度テストで奥のピクセルを捨てられる</li><li><strong>小さすぎる三角形も重い</strong>：GPU はピクセルを 2×2 のまとまりで塗るので、1ピクセルより小さい三角形が大量にあると、塗らないピクセルの分まで計算が無駄になる。遠くの部品は粗いジオメトリーに替える（LOD）と効く</li></ul>
 </section>
 <nav class="bottom"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 </div>

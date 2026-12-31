@@ -66,11 +66,11 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
   .video { grid-template-columns: 1fr; }
 }
 </style>
-<!-- notes.md から build.mjs で作った写し。直すときは notes.md を直して作り直す -->
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
 <div class="wrap">
 <nav class="top"><a href="../ch02/index.html">← 第2章</a><a href="../plan.html">計画</a><a href="../ch04/index.html">第4章 →</a></nav>
 <h1>第3章 ライト — WebGPU に置き換える</h1>
-<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li><li><a href="#qa">質問への答え</a></li></ul>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
 <p>対応するコード：<code>src/webgl2/ch03/</code>（01_goraud-lambert 〜 09_showroom-final）と <code>src/webgpu/ch03/</code>（<code>ch03_01</code> と <code>3_2</code>・<code>3_3</code>・<code>3_4</code>・<code>3_6</code>・<code>3_7</code> のフォルダ。05_wall、08・09_showroom は無い）</p>
 <section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
 <p>WebGL2 は「<code>gl.uniform3fv(場所, 値)</code> で値を1つずつシェーダーに渡す。渡した値はプログラムが覚えている」。<br>WebGPU は「値はすべてバッファに詰め、そのバッファを<strong>バインドグループ</strong>という束にしてシェーダーに渡す。1つずつ渡す命令は無い」。<br>光の計算そのもの（ランバート、フォン）は、GLSL を WGSL に書き直すだけでほぼ同じ。変わるのは、値の渡し方と、その渡し方を速さのためにどう分けるか。</p>
@@ -146,9 +146,6 @@ for (const obj of objects) {
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=EcLagI5JWHs" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/EcLagI5JWHs/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=EcLagI5JWHs" target="_blank" rel="noopener">WebGL 2: Directional diffuse lighting</a><span class="vm">Andrew Adamson・33分・2022年</span><p>法線、内積、法線用の行列（逆行列の転置）、なめらかな陰影まで。</p></div></li></ul>
 <h3 class="gpu">WebGPU</h3>
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=mk8ZeEXsRvc" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/mk8ZeEXsRvc/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=mk8ZeEXsRvc" target="_blank" rel="noopener">WebGPU for Beginners: Bind Groups and Bindings</a><span class="vm">GetIntoGameDev・14分</span><p>1つにまとめていたバインドグループを「フレームごと」と「マテリアルごと」に分け直す。10 節の「更新頻度で分ける」の実演になっている。</p></div></li></ul>
-</section>
-<section id="qa"><h2>質問への答え</h2>
-<p>（章を読みながら出た質問と答えを、ここに足していく）</p>
 </section>
 <nav class="bottom"><a href="../ch02/index.html">← 第2章</a><a href="../plan.html">計画</a><a href="../ch04/index.html">第4章 →</a></nav>
 </div>

@@ -9,8 +9,8 @@
 
 1. 本の章を読む。分からない所はその場で質問する
 2. 読み終えたら、その章の話題に関係する「描画を速くする施策」の説明を受ける（`chNN/notes.md` の 10 節）
-3. 教本 `chNN/notes.md`（その章を WebGPU に置き換えた解説。全章ぶん先に書いてある）を読む。質問への答えは同じファイルの末尾に足す
-   - 読むときは `chNN/index.html`（`notes.md` から作った写し。動画はサムネイル付き）。`notes.md` を直したら `node review/build.mjs` で作り直す
+3. 教本 `chNN/notes.md`（その章を WebGPU に置き換えた解説。全章ぶん先に書いてある）を読む。質問への答えは `chNN/qa.md` に足す（教本とは分け、公開ページには載せない）
+   - 読むときは `chNN/index.html`（`notes.md` から作った写し。動画はサムネイル付き）と `chNN/qa.html`（`qa.md` の写し）。直したら `node review/build.mjs` で作り直す
    - 11 節に、その章に合う YouTube の動画（WebGL2・WebGPU）を並べてある
 4. 問題を解く（3問 × WebGL2 版・WebGPU 版。4択）→ `chNN/quiz.md`
 5. 採点と解説を受ける → `chNN/quiz.md`
@@ -73,6 +73,12 @@
 
 - 記事には動くデモを入れる
 - 記事はまず手元で作って確認する。公開する前に毎回「公開してよいか」を確かめ、OK が出てから公開する
+
+## 公開ページ
+
+- GitHub Pages（https://kusanogithub.github.io/study-webgpu/）で公開するのは、`published-pages.txt` に書いたページだけ（各章の教本 `index.html` と、第1章の図解2ページ）
+- 質問への答え（`qa.md`・`qa.html`）、問題、計画、この README は公開ページに載せない（リポジトリは公開なので、GitHub 上では見える）
+- 公開ページを更新するときは `review/publish.sh` を実行する
 
 ## 復習のしかた
 

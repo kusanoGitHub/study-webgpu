@@ -66,11 +66,11 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
   .video { grid-template-columns: 1fr; }
 }
 </style>
-<!-- notes.md から build.mjs で作った写し。直すときは notes.md を直して作り直す -->
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
 <div class="wrap">
 <nav class="top"><a href="../ch05/index.html">← 第5章</a><a href="../plan.html">計画</a><a href="../ch07/index.html">第7章 →</a></nav>
 <h1>第6章 色・深度テスト・アルファブレンド — WebGPU に置き換える</h1>
-<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li><li><a href="#qa">質問への答え</a></li></ul>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
 <p>対応するコード：<code>src/webgl2/ch06/</code>（01_cube 〜 12_transparency-final）と <code>src/webgpu/ch06/6_1</code> 〜 <code>6_11</code></p>
 <section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
 <p>WebGL2 では、ブレンド・深度テスト・面の裏表の捨て方（カリング）を <code>gl.enable</code> や <code>gl.blendFunc</code> でその場で切り替える。<br>WebGPU では、これらはパイプラインを作るときに決めて、あとから変えられない。だから「不透明な物用」「半透明な物用」「両面を描く物用」と、描き方の種類ごとにパイプラインを作っておき、描くときに選ぶ。<br>この章が、パイプラインを複数持つ設計を学ぶ中心になる。</p>
@@ -153,9 +153,6 @@ pass.setPipeline(transparentPipeline);  for (const o of sortedBackToFront) draw(
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=B2z0FhUk8gc" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/B2z0FhUk8gc/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=B2z0FhUk8gc" target="_blank" rel="noopener">WebGL 2: Transparency &amp; Depth</a><span class="vm">Andrew Adamson・13分・2022年</span><p>深度バッファの働き、アルファブレンド、描く順（不透明を先に、半透明を奥から手前へ）、同じ面に重なる物の扱い。</p></div></li></ul>
 <h3 class="gpu">WebGPU</h3>
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=-mUnWcxXkbc" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/-mUnWcxXkbc/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=-mUnWcxXkbc" target="_blank" rel="noopener">WebGPU for Beginners: Alpha Blending</a><span class="vm">GetIntoGameDev</span><p>画面に重ねる表示用のパイプラインを作り、最後に色の出力先へブレンドの設定（演算と係数）を足す。ブレンドの話は後半だけ。</p></div></li></ul>
-</section>
-<section id="qa"><h2>質問への答え</h2>
-<p>（章を読みながら出た質問と答えを、ここに足していく）</p>
 </section>
 <nav class="bottom"><a href="../ch05/index.html">← 第5章</a><a href="../plan.html">計画</a><a href="../ch07/index.html">第7章 →</a></nav>
 </div>

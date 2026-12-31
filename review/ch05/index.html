@@ -66,11 +66,11 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
   .video { grid-template-columns: 1fr; }
 }
 </style>
-<!-- notes.md から build.mjs で作った写し。直すときは notes.md を直して作り直す -->
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
 <div class="wrap">
 <nav class="top"><a href="../ch04/index.html">← 第4章</a><a href="../plan.html">計画</a><a href="../ch06/index.html">第6章 →</a></nav>
 <h1>第5章 アニメーション — WebGPU に置き換える</h1>
-<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li><li><a href="#qa">質問への答え</a></li></ul>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
 <p>対応するコード：<code>src/webgl2/ch05/</code>（01_simple-animation 〜 06_interpolation-final）と <code>src/webgpu/ch05/5_1</code> 〜 <code>5_6</code></p>
 <section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
 <p>アニメーションは「時間を進めて、位置を変えて、描き直す」の繰り返し。ここまでは WebGL2 も WebGPU も同じ。<br>違いが出るのは、物の数が増えたとき。WebGL2 の本の例は、ボール1個ごとに uniform を変えて1回ずつ描く。WebGPU では、ボール全部の位置を1つのバッファに入れ、1回の描画命令で全部を描く（インスタンス描画）。<br>この章は、「描画命令の回数（ドローコール）を減らす」話の入口になる。</p>
@@ -142,9 +142,6 @@ pass.drawIndexed(indexCount, ballCount);                       // 2つ目の引�
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=Ude1zZbf20s" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/Ude1zZbf20s/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=Ude1zZbf20s" target="_blank" rel="noopener">WebGL 2: Instanced Drawing</a><span class="vm">Andrew Adamson・13分・2022年</span><p>同じジオメトリーを1回の命令でたくさん描く。まとめ描き（バッチ）との違い、<code>drawArraysInstanced</code>、<code>vertexAttribDivisor</code>。</p></div></li></ul>
 <h3 class="gpu">WebGPU</h3>
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=8rpfdjksXn8" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/8rpfdjksXn8/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=8rpfdjksXn8" target="_blank" rel="noopener">WebGPU for Beginners: Multiple Objects</a><span class="vm">GetIntoGameDev</span><p>複数のジオメトリーとマテリアルを描く。物ごとのモデル行列を1本のストレージバッファにまとめ、インスタンスの番号で引く。</p></div></li></ul>
-</section>
-<section id="qa"><h2>質問への答え</h2>
-<p>（章を読みながら出た質問と答えを、ここに足していく）</p>
 </section>
 <nav class="bottom"><a href="../ch04/index.html">← 第4章</a><a href="../plan.html">計画</a><a href="../ch06/index.html">第6章 →</a></nav>
 </div>

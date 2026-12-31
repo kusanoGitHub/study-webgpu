@@ -224,9 +224,3 @@ WebGPU の `point-list` は、常に1ピクセルの点になる（`gl_PointSize
 ### WebGPU
 - [WebGPU Compute Shaders Crash Course](https://www.youtube.com/watch?v=47bgA5TQwmc)（arya 3d・20分・2024年）：ストレージバッファ、作業グループの大きさ、`dispatchWorkgroups`。題材は行列計算で、描画の話ではない。
 - [Speaking your GPU's Language! | Indirect Rendering](https://www.youtube.com/watch?v=YS_t3FtnQXw)（Aurailus・16分）：Vulkan と C++ の動画。描画命令の手間、インスタンス描画、間接描画の順に説明していて、考え方は WebGPU でも同じ。
-
----
-
-## 質問への答え
-
-（章を読みながら出た質問と答えを、ここに足していく）

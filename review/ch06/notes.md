@@ -198,9 +198,3 @@ WebGL2 の `gl.uniform3fv(loc, 数値の並び)` は、ドライバが中で並�
 
 ### WebGPU
 - [WebGPU for Beginners: Alpha Blending](https://www.youtube.com/watch?v=-mUnWcxXkbc)（GetIntoGameDev）：画面に重ねる表示用のパイプラインを作り、最後に色の出力先へブレンドの設定（演算と係数）を足す。ブレンドの話は後半だけ。
-
----
-
-## 質問への答え
-
-（章を読みながら出た質問と答えを、ここに足していく）

@@ -66,11 +66,11 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
   .video { grid-template-columns: 1fr; }
 }
 </style>
-<!-- notes.md から build.mjs で作った写し。直すときは notes.md を直して作り直す -->
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
 <div class="wrap">
 <nav class="top"><a href="../ch03/index.html">← 第3章</a><a href="../plan.html">計画</a><a href="../ch05/index.html">第5章 →</a></nav>
 <h1>第4章 カメラ — WebGPU に置き換える</h1>
-<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li><li><a href="#qa">質問への答え</a></li></ul>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
 <p>対応するコード：<code>src/webgl2/ch04/</code>（01_model-view-translation 〜 06_projection-modes）と <code>src/webgpu/ch04/</code>（<code>4_1</code> 〜 <code>4_6</code> のフォルダ。6本そろっている）</p>
 <section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
 <p>行列の考え方（モデル・ビュー・射影、カメラ＝ビュー行列の逆）は、WebGL2 と WebGPU でまったく同じ。<br>違うのは<strong>奥行きの範囲</strong>。WebGL2 は画面の奥行きを -1〜1 で表し、WebGPU は 0〜1 で表す。だから WebGL2 用に作られた射影行列をそのまま使うと、WebGPU では正しくない。<br>もう1つ、WebGPU には深度バッファが自動で付かないので、深度テクスチャを自分で作る。</p>
@@ -152,9 +152,6 @@ mat4.perspectiveZO(out, fov, aspect, near, far); // gl-matrix 3.4 以降（ZO = 
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=s6xGZy2FIMo" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/s6xGZy2FIMo/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=s6xGZy2FIMo" target="_blank" rel="noopener">WebGL 2: Cameras &amp; Perspective（Part 1）</a><span class="vm">Andrew Adamson・13分・2022年</span><p>モデル・ビュー・投影の行列、lookAt、透視投影と平行投影、near / far での切り取り。</p></div></li><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=cWl4M0vsiSA" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/cWl4M0vsiSA/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=cWl4M0vsiSA" target="_blank" rel="noopener">WebGL 2: Cameras &amp; Perspective（Part 2）</a><span class="vm">Andrew Adamson・10分・2022年</span><p>クリップ空間を目で見える形にして、面のちらつき（z-fighting）を説明する。深度の精度は far より near で決まる、という話が 10 節と重なる。</p></div></li></ul>
 <h3 class="gpu">WebGPU</h3>
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=LpilBGSVRo0" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/LpilBGSVRo0/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=LpilBGSVRo0" target="_blank" rel="noopener">WebGPU for Beginners: Depth Testing</a><span class="vm">GetIntoGameDev・13分・2022年</span><p>深度テクスチャを作り、パイプラインの <code>depthStencil</code> とレンダーパスの設定（<code>depthClearValue</code> など）を、仕様を読みながら足していく。</p></div></li></ul>
-</section>
-<section id="qa"><h2>質問への答え</h2>
-<p>（章を読みながら出た質問と答えを、ここに足していく）</p>
 </section>
 <nav class="bottom"><a href="../ch03/index.html">← 第3章</a><a href="../plan.html">計画</a><a href="../ch05/index.html">第5章 →</a></nav>
 </div>

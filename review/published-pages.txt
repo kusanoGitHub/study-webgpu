@@ -2,3 +2,13 @@
 # ここに無いファイルは Pages では開けない。足したら review/publish.sh を実行する
 review/ch01/draw-structure.html
 review/ch01/draw-structure-code.html
+review/ch01/index.html
+review/ch02/index.html
+review/ch03/index.html
+review/ch04/index.html
+review/ch05/index.html
+review/ch06/index.html
+review/ch07/index.html
+review/ch08/index.html
+review/ch09/index.html
+review/ch10/index.html

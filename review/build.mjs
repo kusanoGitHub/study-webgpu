@@ -1,5 +1,5 @@
-// chNN/notes.md から chNN/index.html を作る。正本は notes.md で、HTML は読むための写し。
-// 使い方：node review/build.mjs（notes.md を直したら流し直す）
+// chNN/notes.md から chNN/index.html を、chNN/qa.md から chNN/qa.html を作る。正本は .md で、HTML は読むための写し。
+// 使い方：node review/build.mjs（.md を直したら流し直す）
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ function inline(src) {
   return esc(kept)
     .replace(/\[((?:\\.|[^\]\\])+)\]\(([^)\s]+)\)/g, (_, text, url) => {
       const external = /^https?:/.test(url);
-      const href = external ? url : url.replace(/notes\.md$/, 'index.html');
+      const href = external ? url : url.replace(/notes\.md$/, 'index.html').replace(/qa\.md$/, 'qa.html');
       return `<a href="${href}"${external ? ' target="_blank" rel="noopener"' : ''}>${text.replace(/\\(.)/g, '$1')}</a>`;
     })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -205,7 +205,7 @@ function page(index, { title, toc, body }) {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
 <style>${css}</style>
-<!-- notes.md から build.mjs で作った写し。直すときは notes.md を直して作り直す -->
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
 <div class="wrap">
 ${nav('top')}
 <h1>${inline(title)}</h1>
@@ -218,8 +218,10 @@ ${nav('bottom')}
 }
 
 chapters.forEach((ch, index) => {
-  const src = join(root, ch, 'notes.md');
-  if (!existsSync(src)) return;
-  writeFileSync(join(root, ch, 'index.html'), page(index, render(readFileSync(src, 'utf8'))));
-  console.log(`${ch}/index.html`);
+  for (const [md, html] of [['notes.md', 'index.html'], ['qa.md', 'qa.html']]) {
+    const src = join(root, ch, md);
+    if (!existsSync(src)) continue;
+    writeFileSync(join(root, ch, html), page(index, render(readFileSync(src, 'utf8'))));
+    console.log(`${ch}/${html}`);
+  }
 });

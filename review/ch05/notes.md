@@ -170,9 +170,3 @@ WebGPU には計算シェーダー（compute shader）がある。ボールの�
 
 ### WebGPU
 - [WebGPU for Beginners: Multiple Objects](https://www.youtube.com/watch?v=8rpfdjksXn8)（GetIntoGameDev）：複数のジオメトリーとマテリアルを描く。物ごとのモデル行列を1本のストレージバッファにまとめ、インスタンスの番号で引く。
-
----
-
-## 質問への答え
-
-（章を読みながら出た質問と答えを、ここに足していく）

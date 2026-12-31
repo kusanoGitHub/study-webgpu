@@ -186,9 +186,3 @@ WebGPU のテクスチャは、作るときに大きさ・形式・mip の数・
 
 ### WebGPU
 - [WebGPU for Beginners 08: Textures](https://www.youtube.com/watch?v=QubvRWJHTCA)（GetIntoGameDev）：画像を `createImageBitmap` で読み、`copyExternalImageToTexture` でテクスチャへ写し、ビューとサンプラーをバインドグループに入れて、シェーダーで `textureSample` する。
-
----
-
-## 質問への答え
-
-（章を読みながら出た質問と答えを、ここに足していく）

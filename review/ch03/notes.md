@@ -194,9 +194,3 @@ WGSL では、値を `@group(0)`・`@group(1)`・`@group(2)` と最大4つの束
 
 ### WebGPU
 - [WebGPU for Beginners: Bind Groups and Bindings](https://www.youtube.com/watch?v=mk8ZeEXsRvc)（GetIntoGameDev・14分）：1つにまとめていたバインドグループを「フレームごと」と「マテリアルごと」に分け直す。10 節の「更新頻度で分ける」の実演になっている。
-
----
-
-## 質問への答え
-
-（章を読みながら出た質問と答えを、ここに足していく）

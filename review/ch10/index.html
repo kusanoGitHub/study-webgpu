@@ -66,11 +66,11 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
   .video { grid-template-columns: 1fr; }
 }
 </style>
-<!-- notes.md から build.mjs で作った写し。直すときは notes.md を直して作り直す -->
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
 <div class="wrap">
 <nav class="top"><a href="../ch09/index.html">← 第9章</a><a href="../plan.html">計画</a><span></span></nav>
 <h1>第10章 応用 — WebGPU に置き換える</h1>
-<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li><li><a href="#qa">質問への答え</a></li></ul>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
 <p>対応するコード：<code>src/webgl2/ch10/</code>（01_post-process・02_point-sprites・03_normal-map・04_ray-tracing、<code>common/js/PostProcess.js</code>）と <code>src/webgpu/ch10/</code>（10_1〜10_4。粒子は 10_2_1 点・10_2_2 テクスチャの2つ）</p>
 <section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
 <p>この章は、これまでの道具を組み合わせた応用の見本を4つ並べる。後処理（ポストプロセス）、粒子、法線の絵（ノーマルマップ）、フラグメントシェーダーだけで描くレイトレーシング。<br>WebGPU では、ここに計算シェーダー（コンピュートシェーダー）が加わる。「描く」だけでなく「GPU で計算して、その結果で描く」ことができる。描画の速さで効いてくるのは、「どれを描くかを GPU に選ばせる」間接描画。</p>
@@ -171,9 +171,6 @@ pass.drawIndexedIndirect(argsBuffer, 0);   // 頂点シェーダーは visible[i
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=ro4bDXcISms" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/ro4bDXcISms/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=ro4bDXcISms" target="_blank" rel="noopener">WebGL 2: Transform Feedback</a><span class="vm">Andrew Adamson・28分・2022年</span><p>頂点シェーダーの計算結果をバッファへ書き戻す。書き方、バッファの扱い、<code>fenceSync</code>。</p></div></li></ul>
 <h3 class="gpu">WebGPU</h3>
 <ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=47bgA5TQwmc" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/47bgA5TQwmc/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=47bgA5TQwmc" target="_blank" rel="noopener">WebGPU Compute Shaders Crash Course</a><span class="vm">arya 3d・20分・2024年</span><p>ストレージバッファ、作業グループの大きさ、<code>dispatchWorkgroups</code>。題材は行列計算で、描画の話ではない。</p></div></li><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=YS_t3FtnQXw" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/YS_t3FtnQXw/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=YS_t3FtnQXw" target="_blank" rel="noopener">Speaking your GPU's Language! | Indirect Rendering</a><span class="vm">Aurailus・16分</span><p>Vulkan と C++ の動画。描画命令の手間、インスタンス描画、間接描画の順に説明していて、考え方は WebGPU でも同じ。</p></div></li></ul>
-</section>
-<section id="qa"><h2>質問への答え</h2>
-<p>（章を読みながら出た質問と答えを、ここに足していく）</p>
 </section>
 <nav class="bottom"><a href="../ch09/index.html">← 第9章</a><a href="../plan.html">計画</a><span></span></nav>
 </div>

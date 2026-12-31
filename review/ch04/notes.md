@@ -181,9 +181,3 @@ WebGL2 用の行列は、手前の面（near）を -1 に、奥の面（far）�
 
 ### WebGPU
 - [WebGPU for Beginners: Depth Testing](https://www.youtube.com/watch?v=LpilBGSVRo0)（GetIntoGameDev・13分・2022年）：深度テクスチャを作り、パイプラインの `depthStencil` とレンダーパスの設定（`depthClearValue` など）を、仕様を読みながら足していく。
-
----
-
-## 質問への答え
-
-（章を読みながら出た質問と答えを、ここに足していく）
