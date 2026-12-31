@@ -23,3 +23,25 @@
 **速さとの関係**
 - **ピクセルの数で重くなる**：フラグメントシェーダーは、三角形が覆うピクセルの数だけ動く。解像度を上げる、重なった物を何度も塗る（オーバードロー）と重くなる。不透明な物を手前から描くと、深度テストで奥のピクセルを捨てられる
 - **小さすぎる三角形も重い**：GPU はピクセルを 2×2 のまとまりで塗るので、1ピクセルより小さい三角形が大量にあると、塗らないピクセルの分まで計算が無駄になる。遠くの部品は粗いジオメトリーに替える（LOD）と効く
+
+## WebGPU では VAO でパイプラインを組むのか（2026-12-31）
+
+組まない。WebGPU に VAO は無い。VAO が覚えていたことは、2か所に分かれる。
+
+| VAO が覚えていたこと | WebGPU では | いつ決まるか |
+|---|---|---|
+| 頂点の並び（どの属性が、どの形式で、何バイト目にあるか。`gl.vertexAttribPointer`・`gl.enableVertexAttribArray`・`gl.vertexAttribDivisor`） | パイプラインの `vertex.buffers`（`arrayStride`・`stepMode`・`attributes` の `format`・`offset`・`shaderLocation`） | パイプラインを作るとき（読み込み時） |
+| どのバッファーを使うか（`gl.bindBuffer` した頂点バッファーと番号バッファー） | 描画パスの `pass.setVertexBuffer(slot, buffer, offset)` と `pass.setIndexBuffer(buffer, format)` | 描くとき（毎フレーム） |
+
+- **VAO が速い理由**：VAO が無いと、物を1個描くたびに `gl.bindBuffer`・`gl.vertexAttribPointer`・`gl.enableVertexAttribArray` を属性の数だけ呼び直す。呼ぶたびにブラウザーが中身を確かめる。VAO はその設定をまとめて覚えておき、`gl.bindVertexArray` の1回で切り替える
+- **WebGPU が速い理由**：頂点の並びは、パイプラインを作るときに1回だけ確かめる。描くときは `setVertexBuffer` でバッファーを差し替えるだけで、並びの確かめ直しが要らない。VAO がしていたことを、API の作りで最初から済ませている
+- **数え方の違い**：VAO は「ジオメトリー1個に1つ」。パイプラインは「頂点の並び × マテリアル × 描き方の組み合わせに1つ」。頂点の並びが同じなら、ジオメトリーが100個あってもパイプラインは1つで、`setVertexBuffer` で差し替えて描く。ジオメトリーごとにパイプラインを作るのは誤り（作る時間も切り替えも増える）
+
+**さらに速くする**
+- **大きなバッファー1本に詰める**：全部のジオメトリーを1本の頂点バッファーに入れ、`setVertexBuffer` は1回だけ。どのジオメトリーかは `drawIndexed` の `firstIndex`・`baseVertex` で指す（第2章の施策「大きなバッファ1本に詰めて、位置をずらして使う」）
+- **`GPURenderBundle`**：`setPipeline`・`setVertexBuffer`・`drawIndexed` の並びを記録しておき、毎フレーム `pass.executeBundles()` で流す
+- **頂点を自分で読む（vertex pulling）**：頂点バッファーを使わず、ストレージバッファーに頂点を入れ、頂点シェーダーが番号（`@builtin(vertex_index)`）で読む。パイプラインの `vertex.buffers` が空になり、頂点の並びの違いでパイプラインが分かれなくなる
+
+**WebGL2 で同じことをするなら**
+- ジオメトリーごとに VAO を1つ作り、読み込み時に設定しておく。描くときは `gl.bindVertexArray(vao)` → `gl.drawElements` だけにする
+- 1本のバッファーに詰めた場合は、VAO も1つで済み、`gl.drawElementsInstanced` や `WEBGL_multi_draw` で位置をずらして描く

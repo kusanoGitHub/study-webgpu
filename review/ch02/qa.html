@@ -70,7 +70,7 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <div class="wrap">
 <nav class="top"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 <h1>第2章 描画 — 質問への答え</h1>
-<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li></ul>
+<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li></ul>
 <p>章を読みながら出た質問と、その答え。教本（<a href="index.html">notes.md</a>）の続き。新しい質問は末尾に足す。</p>
 <section id="qa"><h2>「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</h2>
 <p>「三角形（と点・線）を、画面のピクセルに塗り分けるだけの装置」という意味。3D のことは何も知らない。</p>
@@ -81,6 +81,15 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <ul><li>描画パイプライン（<code>createRenderPipeline</code>）が同じラスタライズの流れ。<code>primitive</code>（三角形か線か、裏面を描くか）、<code>depthStencil</code>、<code>fragment.targets[].blend</code> で設定する</li><li>それに加えて、ラスタライズを通らない<strong>計算パイプライン</strong>（<code>createComputePipeline</code>）がある。ピクセルではなく、ただの配列を GPU で計算する。見える物を絞る計算（カリング）などに使える</li><li>WebGPU の標準には、レイトレーシング専用の機能は無い</li></ul>
 <p><strong>速さとの関係</strong></p>
 <ul><li><strong>ピクセルの数で重くなる</strong>：フラグメントシェーダーは、三角形が覆うピクセルの数だけ動く。解像度を上げる、重なった物を何度も塗る（オーバードロー）と重くなる。不透明な物を手前から描くと、深度テストで奥のピクセルを捨てられる</li><li><strong>小さすぎる三角形も重い</strong>：GPU はピクセルを 2×2 のまとまりで塗るので、1ピクセルより小さい三角形が大量にあると、塗らないピクセルの分まで計算が無駄になる。遠くの部品は粗いジオメトリーに替える（LOD）と効く</li></ul>
+</section>
+<section id="qa"><h2>WebGPU では VAO でパイプラインを組むのか（2026-12-31）</h2>
+<p>組まない。WebGPU に VAO は無い。VAO が覚えていたことは、2か所に分かれる。</p>
+<div class="scroll"><table><thead><tr><th>VAO が覚えていたこと</th><th>WebGPU では</th><th>いつ決まるか</th></tr></thead><tbody><tr><td>頂点の並び（どの属性が、どの形式で、何バイト目にあるか。<code>gl.vertexAttribPointer</code>・<code>gl.enableVertexAttribArray</code>・<code>gl.vertexAttribDivisor</code>）</td><td>パイプラインの <code>vertex.buffers</code>（<code>arrayStride</code>・<code>stepMode</code>・<code>attributes</code> の <code>format</code>・<code>offset</code>・<code>shaderLocation</code>）</td><td>パイプラインを作るとき（読み込み時）</td></tr><tr><td>どのバッファーを使うか（<code>gl.bindBuffer</code> した頂点バッファーと番号バッファー）</td><td>描画パスの <code>pass.setVertexBuffer(slot, buffer, offset)</code> と <code>pass.setIndexBuffer(buffer, format)</code></td><td>描くとき（毎フレーム）</td></tr></tbody></table></div>
+<ul><li><strong>VAO が速い理由</strong>：VAO が無いと、物を1個描くたびに <code>gl.bindBuffer</code>・<code>gl.vertexAttribPointer</code>・<code>gl.enableVertexAttribArray</code> を属性の数だけ呼び直す。呼ぶたびにブラウザーが中身を確かめる。VAO はその設定をまとめて覚えておき、<code>gl.bindVertexArray</code> の1回で切り替える</li><li><strong>WebGPU が速い理由</strong>：頂点の並びは、パイプラインを作るときに1回だけ確かめる。描くときは <code>setVertexBuffer</code> でバッファーを差し替えるだけで、並びの確かめ直しが要らない。VAO がしていたことを、API の作りで最初から済ませている</li><li><strong>数え方の違い</strong>：VAO は「ジオメトリー1個に1つ」。パイプラインは「頂点の並び × マテリアル × 描き方の組み合わせに1つ」。頂点の並びが同じなら、ジオメトリーが100個あってもパイプラインは1つで、<code>setVertexBuffer</code> で差し替えて描く。ジオメトリーごとにパイプラインを作るのは誤り（作る時間も切り替えも増える）</li></ul>
+<p><strong>さらに速くする</strong></p>
+<ul><li><strong>大きなバッファー1本に詰める</strong>：全部のジオメトリーを1本の頂点バッファーに入れ、<code>setVertexBuffer</code> は1回だけ。どのジオメトリーかは <code>drawIndexed</code> の <code>firstIndex</code>・<code>baseVertex</code> で指す（第2章の施策「大きなバッファ1本に詰めて、位置をずらして使う」）</li><li><strong><code>GPURenderBundle</code></strong>：<code>setPipeline</code>・<code>setVertexBuffer</code>・<code>drawIndexed</code> の並びを記録しておき、毎フレーム <code>pass.executeBundles()</code> で流す</li><li><strong>頂点を自分で読む（vertex pulling）</strong>：頂点バッファーを使わず、ストレージバッファーに頂点を入れ、頂点シェーダーが番号（<code>@builtin(vertex_index)</code>）で読む。パイプラインの <code>vertex.buffers</code> が空になり、頂点の並びの違いでパイプラインが分かれなくなる</li></ul>
+<p><strong>WebGL2 で同じことをするなら</strong></p>
+<ul><li>ジオメトリーごとに VAO を1つ作り、読み込み時に設定しておく。描くときは <code>gl.bindVertexArray(vao)</code> → <code>gl.drawElements</code> だけにする</li><li>1本のバッファーに詰めた場合は、VAO も1つで済み、<code>gl.drawElementsInstanced</code> や <code>WEBGL_multi_draw</code> で位置をずらして描く</li></ul>
 </section>
 <nav class="bottom"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 </div>
