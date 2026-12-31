@@ -70,7 +70,7 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <div class="wrap">
 <nav class="top"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 <h1>第2章 描画 — 質問への答え</h1>
-<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li><li><a href="#qa">WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</a></li></ul>
+<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li><li><a href="#qa">WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</a></li><li><a href="#qa">大量のモデルデータ（CAD の組立品）では、この3つが一番速い仕組みか（2026-12-31）</a></li></ul>
 <p>章を読みながら出た質問と、その答え。教本（<a href="index.html">notes.md</a>）の続き。新しい質問は末尾に足す。</p>
 <section id="qa"><h2>「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</h2>
 <p>「三角形（と点・線）を、画面のピクセルに塗り分けるだけの装置」という意味。3D のことは何も知らない。</p>
@@ -97,6 +97,17 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <ul><li><strong>1本に詰めるときの注意</strong>：WebGL2 には <code>drawElementsBaseVertex</code>（番号に足す値を描くときに渡す）が無い。番号バッファーの値を、詰めた位置の分だけ先に足しておく。足す値を渡せる拡張（<code>WEBGL_draw_instanced_base_vertex_base_instance</code>）はあるが、使えるブラウザーが少ない</li><li><strong>インスタンシングも VAO の中</strong>：部品ごとの行列などを属性で渡すときは、<code>gl.vertexAttribDivisor(場所, 1)</code> を VAO に覚えさせる</li><li><strong>WebGPU との違い</strong>：WebGPU はストレージバッファーを頂点シェーダーから読めるので、頂点を自分で読むやり方が素直に書ける。WebGL2 にストレージバッファーは無いので、テクスチャで代わりをする（uniform バッファーは大きさの上限が小さく、頂点の置き場には向かない）</li></ul>
 <p><strong>速さとの関係</strong></p>
 <ul><li>VAO が減らすのは「描く1回ごとの設定の呼び出し」。VAO を使ったあとに効くのは、描く回数そのものを減らすこと（ジオメトリーの結合、インスタンシング、<code>WEBGL_multi_draw</code>）。第2章の施策 10 節を参照</li></ul>
+</section>
+<section id="qa"><h2>大量のモデルデータ（CAD の組立品）では、この3つが一番速い仕組みか（2026-12-31）</h2>
+<p>3つとも効くが、「これが一番速い」という1つの答えは無い。どこで詰まっているか（CPU の命令の数／GPU の頂点の数／GPU のピクセルの数）で、効く物が変わる。特定の製品の中の作りは確かめていないので、ここでは一般的な考え方として書く。</p>
+<p><strong>3つの効き方（CAD の組立品の場合）</strong></p>
+<div class="scroll"><table><thead><tr><th>施策</th><th>何が減るか</th><th>CAD での効き方</th></tr></thead><tbody><tr><td>大きなバッファー1本に詰める</td><td>バッファーの差し替えと、命令の数</td><td>ほぼ必須。部品が多く、ジオメトリーの種類も多い CAD でいちばん素直に効く。ほかの2つの土台にもなる</td></tr><tr><td><code>GPURenderBundle</code></td><td>毎フレーム命令を組み立てる JS の手間</td><td>描く物の一覧が変わらない間はよく効く。ただ、視点を動かすと見える部品（絞り込みの結果）が変わり、記録し直しになる。次の「間接描画」と組み合わせると、記録はそのままで描く物を変えられる</td></tr><tr><td>頂点を自分で読む</td><td>パイプラインの種類</td><td>頂点の並びが部品ごとにばらばらなデータで効く。並びがそろっているなら、効果は小さい。GPU によっては、決まった頂点の読み込みより少し遅くなることもある</td></tr></tbody></table></div>
+<p><strong>この先にある、さらに速い仕組み</strong></p>
+<ul><li><strong>GPU に描く物を決めさせる（間接描画）</strong>：見えるかどうかの判定（視野の外か、手前の物に隠れているか）を計算シェーダーで行い、描く命令の引数（何番目から何個描くか）を GPU 上のバッファーに書く。描くときは <code>drawIndexedIndirect</code> がその引数を読む。CPU は部品の数に関係なく、ほぼ同じ手間で済む。部品が数十万ある場面で、命令の数の問題を根本から無くすやり方（第10章）<ul><li>1回の呼び出しで多数の間接描画をまとめる機能（multi-draw-indirect）は、WebGPU の標準にはまだ無く、提案・試験の段階。標準の範囲では、<code>drawIndexedIndirect</code> を描く物の数だけ呼ぶか、インスタンスとしてまとめる</li></ul></li><li><strong>GPU の頂点の数を減らす</strong>：命令の数を減らしたあとは、三角形の数が詰まりやすい。遠くの部品は粗いジオメトリーに替える（LOD）、小さく映る部品は描かない（画面上の大きさで絞る）</li><li><strong>データを小さくする</strong>：頂点を量子化する（第2章の施策）。読み込み・メモリ・GPU への転送がすべて軽くなる</li></ul>
+<p><strong>WebGL2 では</strong></p>
+<ul><li>1本に詰める → <code>WEBGL_multi_draw</code> でまとめて描く、がいちばん効く（前の答えのとおり、番号は先に足しておく）</li><li><code>GPURenderBundle</code> に当たる物は無い。命令の数を減らすことで代わりにする</li><li>計算シェーダーが無いので、GPU に描く物を決めさせる形は作りにくい。見えるかどうかの判定は CPU で行う（ツリーごとに包む箱で一気に捨てる）か、前のフレームの深度を読む工夫が要る</li></ul>
+<p><strong>どう答えるか</strong></p>
+<ul><li>「まず計測して、どこが詰まっているかを見てから選ぶ。部品の多い CAD では最初に CPU の命令の数が詰まるので、1本に詰めてまとめて描く。その次は GPU に描く物を決めさせて、CPU の手間を部品の数から切り離す。命令が減ったら、三角形の数（LOD）とピクセルの数に移る」</li></ul>
 </section>
 <nav class="bottom"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 </div>
