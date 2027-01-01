@@ -332,4 +332,4 @@ fn fragmentMain() -> @location(0) vec4<f32> {
 **参考**
 - [WebGPU Fundamentals WGSL（builtin の節）](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-wgsl.html#builtinname)
 - [WebGPU Fundamentals inter-stage（シェーダ間）変数](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-inter-stage-variables.html)
-- [WGSL 仕様 Built-in Values](https://www.w3.org/TR/WGSL/#builtin-values)
+- [WGSL 仕様 Built-in Values](https://www.w3.org/TR/WGSL/#builtin-value-names)
