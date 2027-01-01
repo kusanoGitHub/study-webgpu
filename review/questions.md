@@ -39,3 +39,4 @@
 | 2027-01-01 | 2 | 質問（思い違い） | 頂点シェーダーは GPU そのものではなく、GPU で動く自分のプログラム。あいだに決まった処理（三角形を組む・ラスタライズ）があり、`@builtin(position)` はそこへ渡す値。頂点の位置の入力は自分のデータなので `@location`。attribute と uniform は「何ごとに値が変わるか」で使い分ける | [ch02/qa.md](ch02/qa.md) | |
 | 2027-01-01 | 2 | 質問 | `@location` と `@builtin` の分かれ目は誰が作ったかではなく、どの席を通るか（番号だけの席か、GPU が意味を決めた席か）。attribute と uniform の使い分けを第3章の球（頂点ごと＝位置・法線、全体＝行列・光・色）と第10章のパーティクル（インスタンスごと）で確認 | [ch02/qa.md](ch02/qa.md) | |
 | 2027-01-01 | 2 | 質問 | `@builtin` は GPU の決まった処理とやり取りする値。頂点は `vertex_index`・`instance_index` を受け取り `position` を送る（必須）。フラグメントは `position`（ピクセル座標）・`front_facing` を受け取り `frag_depth` を送る。名前の一覧は WGSL が決めている | [ch02/qa.md](ch02/qa.md) | |
+| 2027-01-01 | 2 | 質問 | シェーダーへの入力と出力の一覧（WebGL2 → WebGPU）。道は4つ：頂点バッファー（`@location`）、バインドグループ（`@group`/`@binding`：uniform・storage・テクスチャ・サンプラー）、段と段のあいだ（`@location`）、決まった処理（`@builtin`）。ほかにパイプラインの定数 `override` | [ch02/qa.md](ch02/qa.md) | |

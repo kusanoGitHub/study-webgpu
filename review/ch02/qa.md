@@ -333,3 +333,96 @@ fn fragmentMain() -> @location(0) vec4<f32> {
 - [WebGPU Fundamentals WGSL（builtin の節）](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-wgsl.html#builtinname)
 - [WebGPU Fundamentals inter-stage（シェーダ間）変数](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-inter-stage-variables.html)
 - [WGSL 仕様 Built-in Values](https://www.w3.org/TR/WGSL/#builtin-value-names)
+
+## シェーダーへの入力と出力の一覧（WebGL2 → WebGPU）（2027-01-01）
+
+WebGL2 の attribute・uniform・テクスチャ・varying を、WebGPU でどう書くかの一覧。WebGPU では、シェーダーに値が届く道は4つしかない。
+
+1. **頂点バッファー**（`@location`）：頂点ごと・インスタンスごとの値
+2. **バインドグループ**（`@group`/`@binding`）：バッファー、テクスチャ、サンプラー。全体で同じ資源
+3. **段と段のあいだ**（`@location`）：頂点 → フラグメントへ渡す値
+4. **決まった処理**（`@builtin`）：GPU が作る値・受け取る値
+
+加えて、パイプラインを作るときに決める定数（`override`）がある。
+
+### 頂点の入力（attribute）
+
+| WebGL2 | WebGPU（WGSL） | JS 側 | 説明 |
+|---|---|---|---|
+| `layout(location = 0) in vec3 aPos;` | 頂点シェーダーの引数 `@location(0) pos: vec3f` | パイプラインの `vertex.buffers[].attributes[]`（`shaderLocation`・`format`・`offset`）、描くときは `setVertexBuffer` | 頂点ごとの値（位置、法線、UV、色） |
+| 上の attribute ＋ `gl.vertexAttribDivisor(0, 1)` | 同じ書き方で、頂点バッファーの `stepMode: 'instance'` | 同上 | インスタンスごとの値（部品の行列、粒の位置） |
+| `gl.vertexAttrib4f(0, …)`（バッファー無しの固定値） | 無い | — | 全頂点で同じなら uniform にする |
+
+### 全体で同じ値（uniform）
+
+| WebGL2 | WebGPU（WGSL） | JS 側 | 説明 |
+|---|---|---|---|
+| `uniform mat4 uMVP;`（1個ずつ） | 無い。構造体にまとめて下の形にする | — | WebGPU は値を1個ずつ送れない |
+| uniform ブロック（`uniform Block { … };`） | `@group(0) @binding(0) var<uniform> u: Uniforms;`（`Uniforms` は構造体） | `createBuffer`（`UNIFORM`）→ `writeBuffer` → バインドグループ → `setBindGroup(0, …)` | 行列、光、マテリアルの色。既定 64KiB まで。並びと隙間に決まりがある |
+| 無い（テクスチャで代わりをする） | `@group(0) @binding(1) var<storage, read> parts: array<Part>;` | `createBuffer`（`STORAGE`）→ バインドグループ | 大きな配列（部品ごとの行列など）。既定 128MiB まで。`@builtin(instance_index)` で自分の行を読む |
+| 無い | `var<storage, read_write>` | 同上 | シェーダーから書き込める配列。フラグメントと計算シェーダーで使う |
+
+### テクスチャとサンプラー
+
+| WebGL2 | WebGPU（WGSL） | 説明 |
+|---|---|---|
+| `uniform sampler2D uTex;` ＋ `texture(uTex, uv)` | `var t: texture_2d<f32>;` と `var s: sampler;` を別の binding に置き、`textureSample(t, s, uv)` | 絵と読み方（補間・繰り返し）が別の資源になる。同じサンプラーをいくつもの絵で使い回せる |
+| `samplerCube` | `texture_cube<f32>` ＋ `sampler` | 環境マップ（第7章） |
+| `sampler2DArray`・`sampler3D` | `texture_2d_array<f32>`・`texture_3d<f32>` | 絵を重ねた物、立体の絵 |
+| `sampler2DShadow` ＋ `texture()` で比べる | `texture_depth_2d` ＋ `sampler_comparison`、`textureSampleCompare` | 影（深度と比べた結果を読む） |
+| `texelFetch(uTex, ivec2, lod)` | `textureLoad(t, vec2u, lod)`（サンプラー不要） | 補間せず、1ピクセルをそのまま読む |
+| `isampler2D`・`usampler2D` | `texture_2d<i32>`・`texture_2d<u32>` | 整数の絵（ID の絵など） |
+| 無い | `texture_storage_2d<rgba8unorm, write>` ＋ `textureStore` | シェーダーから書き込める絵（計算シェーダーの出力など） |
+| 無い（動画は毎フレーム `texImage2D` で写す） | `texture_external` ＋ `textureSampleBaseClampToEdge` | 動画を写さずに読む |
+
+JS 側：テクスチャは `createTexture` → `copyExternalImageToTexture` か `writeTexture`、サンプラーは `createSampler`、両方をバインドグループに入れる。
+
+### 頂点 → フラグメント（varying）
+
+| WebGL2 | WebGPU（WGSL） | 説明 |
+|---|---|---|
+| 頂点の `out vec3 vNormal;` とフラグメントの `in vec3 vNormal;` | 頂点の出力の構造体と、フラグメントの引数の `@location(0) normal: vec3f` | 名前ではなく番号で対応する。JS 側は何もしない |
+| `smooth`（既定） | 何も書かない（既定は `@interpolate(perspective)`） | 遠近で歪まないように補間 |
+| `flat` | `@interpolate(flat)` | 補間しない。整数は必ずこれ |
+| `noperspective` は無い | `@interpolate(linear)` | 画面上でまっすぐ補間 |
+| `centroid` | `@interpolate(perspective, centroid)` | MSAA のとき、三角形の中の点で値を取る |
+
+### フラグメントの出力
+
+| WebGL2 | WebGPU（WGSL） | 説明 |
+|---|---|---|
+| `layout(location = 0) out vec4 fragColor;` | 戻り値 `@location(0) vec4f` | 描き先の 0 番に書く色。JS 側は `fragment.targets[0]` と `colorAttachments[0]` |
+| `location = 1, 2 …`（`gl.drawBuffers`） | `@location(1)`・`@location(2)` …（構造体で返す） | 複数の描き先に同時に書く（色と ID を同時に、など） |
+| `gl_FragDepth` | `@builtin(frag_depth)` | 深度を書き換える（使うと早めの深度テストが効かなくなる） |
+
+### 決まった処理とやり取りする値（builtin）
+
+| WebGL2 | WebGPU（WGSL） | 説明 |
+|---|---|---|
+| `gl_Position` | 頂点の出力の `@builtin(position)` | クリップ空間の位置。必須 |
+| `gl_VertexID`・`gl_InstanceID` | `@builtin(vertex_index)`・`@builtin(instance_index)` | 何番目の頂点・インスタンスか |
+| `gl_FragCoord` | フラグメントの入力の `@builtin(position)` | ピクセルの座標 |
+| `gl_FrontFacing` | `@builtin(front_facing)` | 表か裏か |
+| `gl_PointSize` | 無い | 点は常に1ピクセル。大きな点は四角形で描く（第10章） |
+| 無い | `@builtin(global_invocation_id)` など | 計算シェーダーの何番目か |
+
+### パイプラインを作るときに決める定数
+
+| WebGL2 | WebGPU（WGSL） | 説明 |
+|---|---|---|
+| `#define` を文字列で書き換えて、シェーダーを作り直す | `override useShadow: bool = true;` と、パイプラインの `constants: { useShadow: false }` | 同じシェーダーから設定違いのパイプラインを作る。変えると別のパイプラインになる |
+
+**参考**
+- [WebGPU Fundamentals 頂点バッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-vertex-buffers.html)
+- [WebGPU Fundamentals ユニフォーム](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-uniforms.html)
+- [WebGPU Fundamentals ストレージバッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-storage-buffers.html)
+- [WebGPU Fundamentals 構造体とメモリレイアウト](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-memory-layout.html)
+- [WebGPU Fundamentals テクスチャ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-textures.html)
+- [WebGPU Fundamentals ストレージテクスチャ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-storage-textures.html)
+- [WebGPU Fundamentals ビデオの効率的な使用](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-textures-external-video.html)
+- [WebGPU Fundamentals キューブマップ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-cube-maps.html)
+- [WebGPU Fundamentals シャドウ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-shadows.html)
+- [WebGPU Fundamentals inter-stage（シェーダ間）変数](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-inter-stage-variables.html)
+- [WebGPU Fundamentals WGSL（builtin の節）](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-wgsl.html#builtinname)
+- [WebGPU Fundamentals シェーダー定数](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-constants.html)
+- [WebGL2 Fundamentals WebGL シェーダーと GLSL](https://webgl2fundamentals.org/webgl/lessons/ja/webgl-shaders-and-glsl.html)
