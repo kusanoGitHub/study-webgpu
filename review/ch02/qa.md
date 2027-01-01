@@ -252,3 +252,58 @@ fn fragmentMain() -> @location(0) vec4<f32> {
 - [WebGPU Fundamentals ユニフォーム](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-uniforms.html)
 - [WebGPU Fundamentals ストレージバッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-storage-buffers.html)
 - [WebGPU Fundamentals 基礎](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-fundamentals.html)
+
+## 座標データはすべて自分で用意したものでは？ attribute と uniform の使い分けを study-webgpu の例で（2027-01-01）
+
+### 分かれ目は「誰が作ったか」ではなく「どの席を通るか」
+
+そのとおりで、座標はすべて自分で用意したデータ。`@builtin(position)` に返す値も、自分の座標に行列をかけて自分で計算した物。前の答えの「自分で用意したデータなので `@location`」という言い方は不正確だった。
+
+- **`@location(N)`**：番号だけの席。何を入れるかは自分で決める（位置でも法線でも色でもよい）。JS 側やほかの段と、番号で対応を取る
+- **`@builtin(名前)`**：GPU が意味を決めている席。`@builtin(position)` に返すと、GPU の決まった処理が「これが頂点の位置だ」と読んで三角形を組む。入力の `@builtin(vertex_index)`・`@builtin(instance_index)` は、逆に GPU が作って渡してくる値
+- 頂点の位置を入力で `@location(0)` に受けるのは、頂点シェーダーに届く時点では「ただのデータ」だから。どう使うか（行列をかける、ずらす）はシェーダーが決め、その結果を `@builtin(position)` に入れたとき初めて「位置」として扱われる
+
+### 例1：第3章 `src/webgpu/ch03/ch03_01_goraud-lambert.html`（光の当たった球）
+
+頂点ごとに明るさを計算する例（グーローシェーディング）。attribute と uniform が両方そろっている。
+
+| 値 | 渡し方 | 理由（何ごとに変わるか） |
+|---|---|---|
+| 位置 `position` | attribute（`@location(0)`） | 球の頂点ごとに違う |
+| 法線 `normal` | attribute（`@location(1)`） | 頂点ごとに向きが違う |
+| 投影×モデルビュー行列 `projectionModelView` | uniform | 球全体で同じ |
+| 法線行列 `normalMatrix` | uniform | 球全体で同じ |
+| 光の向き `lightDirection`・光の色 `lightDiffuse` | uniform | どの頂点にも同じ光が当たる |
+| 球の色 `materialDiffuse` | uniform | 球全体で同じ色 |
+| 計算した色 `fragColor` | 頂点の出力の `@location(0)`（varying） | 頂点ごとに計算し、間のピクセルは補間する |
+
+**逆にしたらどうなるか**
+- **光の向きを attribute にすると**：全頂点に同じ値をコピーして持つことになる。頂点が 1 万なら 1 万回同じ値。光を動かすたびに、頂点バッファー全体を書き直す
+- **法線を uniform にすると**：球全体で1つの向きしか持てず、どこも同じ明るさになる（立体に見えない）
+
+### 例2：第10章 `src/webgpu/ch10/10_2/10_2_2/`（テクスチャ付きのパーティクル）
+
+3つ目の単位「インスタンス（粒）ごと」と、GPU が作る builtin の入力が出てくる例。
+
+| 値 | 渡し方 | 理由 |
+|---|---|---|
+| 四角形の角の番号 `vertexIndex` | `@builtin(vertex_index)`（GPU が作る） | 1粒を描く6頂点の何番目か。角の位置はシェーダーの中の配列から引く |
+| 粒の位置と寿命 `particle`、大きさ `size` | attribute、ただし `stepMode: "instance"`（`@location(0)`・`@location(1)`） | 粒ごとに違い、1粒の6頂点では同じ |
+| 投影行列・モデルビュー行列 | uniform | 全部の粒で同じ |
+| 寿命 `lifeSpan`・テクスチャ座標 `texCoord` | 頂点の出力の `@location`（varying） | フラグメントで色と透明度を決めるのに使う |
+
+- 描く命令は `pass.draw(6, particles.length)`：6頂点の四角形を、粒の数だけインスタンスとして1回で描く
+- `stepMode: "instance"` にすると、頂点バッファーの値は頂点ごとではなく、インスタンスが1つ進むごとに次の値へ進む（WebGL2 の `gl.vertexAttribDivisor(場所, 1)`）
+
+### まとめ：何ごとに値が変わるかで決める
+
+| 値が変わる単位 | 例 | WebGL2 | WebGPU |
+|---|---|---|---|
+| 頂点ごと | 位置、法線 | attribute | 頂点バッファー＋`@location` |
+| インスタンスごと | 粒の位置・大きさ、部品の行列 | attribute＋`vertexAttribDivisor` | `stepMode: "instance"`、かストレージバッファー＋`@builtin(instance_index)` |
+| 描く命令1回ごと | カメラの行列、光、マテリアルの色 | uniform | uniform バッファー＋`@group`/`@binding` |
+
+**参考**
+- [WebGPU Fundamentals 頂点バッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-vertex-buffers.html)（`stepMode: 'instance'` も出てくる）
+- [WebGPU Fundamentals ユニフォーム](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-uniforms.html)
+- [WebGPU Fundamentals inter-stage（シェーダ間）変数](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-inter-stage-variables.html)

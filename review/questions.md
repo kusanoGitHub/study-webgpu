@@ -37,3 +37,4 @@
 | 2027-01-01 | 2 | 質問 | `vec4f` の `w` は、GPU が x・y・z を割る数（2D なら 1、3D では遠さが入り遠近感を作る）。`@location` は変数ではなく、値に付ける目印（属性）。割ったあとの z は WebGL2 が −1〜1、WebGPU が 0〜1 | [ch02/qa.md](ch02/qa.md) | |
 | 2027-01-01 | 2 | 質問（思い違い） | attribute は `gl_Position` ではない。attribute → `@location`（頂点の入力）、`gl_Position` → `@builtin(position)`、uniform → バッファー＋バインドグループ（`@group`/`@binding`、構造体）、varying → 頂点の出力とフラグメントの入力の `@location`。varying の最初のコードは第3章 | [ch02/qa.md](ch02/qa.md) | |
 | 2027-01-01 | 2 | 質問（思い違い） | 頂点シェーダーは GPU そのものではなく、GPU で動く自分のプログラム。あいだに決まった処理（三角形を組む・ラスタライズ）があり、`@builtin(position)` はそこへ渡す値。頂点の位置の入力は自分のデータなので `@location`。attribute と uniform は「何ごとに値が変わるか」で使い分ける | [ch02/qa.md](ch02/qa.md) | |
+| 2027-01-01 | 2 | 質問 | `@location` と `@builtin` の分かれ目は誰が作ったかではなく、どの席を通るか（番号だけの席か、GPU が意味を決めた席か）。attribute と uniform の使い分けを第3章の球（頂点ごと＝位置・法線、全体＝行列・光・色）と第10章のパーティクル（インスタンスごと）で確認 | [ch02/qa.md](ch02/qa.md) | |
