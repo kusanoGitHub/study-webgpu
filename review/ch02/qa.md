@@ -482,3 +482,26 @@ JS 側：テクスチャは `createTexture` → `copyExternalImageToTexture` か
 - [WebGPU Fundamentals ポイント](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-points.html)
 - [WebGPU 仕様 GPUPrimitiveTopology](https://www.w3.org/TR/webgpu/#enumdef-gpuprimitivetopology)
 - [WebGPU 仕様 stripIndexFormat](https://www.w3.org/TR/webgpu/#dom-gpuprimitivestate-stripindexformat)
+
+## WebGL2 では描画モードを簡単に切り替えられるのか（2027-01-01）
+
+命令の上では簡単。`gl.drawElements` の第1引数を変えるだけで、同じプログラム・同じ VAO のまま形が変わる。WebGPU は形ごとにパイプラインが要る。
+
+```js
+// WebGL2：引数を変えるだけ
+gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+gl.drawElements(gl.LINES,     count, gl.UNSIGNED_SHORT, 0);
+
+// WebGPU：読み込み時に形ごとのパイプラインを作っておき、描くときは選ぶだけ
+const pipelines = {
+  triangles: device.createRenderPipeline({ ...base, primitive: { topology: 'triangle-list' } }),
+  lines:     device.createRenderPipeline({ ...base, primitive: { topology: 'line-list' } }),
+};
+pass.setPipeline(pipelines[mode]);
+```
+
+- **ただし番号は変わることが多い**：同じ番号を別の形で読んでも、欲しい絵にはならない。三角形の番号 `[0,1,2, 2,3,4]` を線で読むと `0-1`・`2-2`・`3-4` になる。輪郭（稜線）を線で描くなら、辺の番号を別に作る。2024年のコードも、形を変えるたびに番号を入れ替えている。これは WebGL2 でも WebGPU でも同じ
+- **WebGPU の手間は読み込み時だけ**：パイプラインを作るのは重いが、起動時や読み込み時に1回作っておけば、切り替えは `setPipeline` だけで軽い。シェーダーモジュールやバインドグループの形（レイアウト）は共有できるので、違うのは `primitive.topology` の1か所
+- **WebGL2 の「簡単」の裏側**：形を描くたびに渡すので、ブラウザーは描くたびに組み合わせを確かめる。WebGPU は作るときに1回確かめ、描くときは確かめ直さない
+
+**大量のモデルデータでは**：面（三角形）と稜線（線）を重ねて描くことが多い。どちらの API でも、面用の番号と辺用の番号を別に持ち、WebGPU なら `triangle-list` と `line-list` の2つのパイプラインを読み込み時に作っておく（第2章の施策「稜線をまとめて描き、太い線は四角形で描く」）

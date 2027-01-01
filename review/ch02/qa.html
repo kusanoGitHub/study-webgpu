@@ -70,7 +70,7 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <div class="wrap">
 <nav class="top"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 <h1>第2章 描画 — 質問への答え</h1>
-<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li><li><a href="#qa">WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</a></li><li><a href="#qa">大量のモデルデータ（CAD の組立品）では、この3つが一番速い仕組みか（2026-12-31）</a></li><li><a href="#qa">詰まる所を順に外す手順と手法を図解で（2026-12-31）</a></li><li><a href="#qa">attribute・uniform・varying と、WebGPU の builtin・location・uniform の関係（2027-01-01）</a></li><li><a href="#qa">`vec4f` の `w` とは何か。`@location` はグローバル変数か（2027-01-01）</a></li><li><a href="#qa">WebGL2 の変数を WebGPU に置き換えるときの対応（思い違いの整理）と、varying が出てくるコード（2027-01-01）</a></li><li><a href="#qa">`ch02_07_ajax-cone.html` で builtin を使わずに `@location(0)` で渡しているのはなぜか。頂点シェーダーは GPU ではないのか。attribute と uniform の使い分け（2027-01-01）</a></li><li><a href="#qa">座標データはすべて自分で用意したものでは？ attribute と uniform の使い分けを study-webgpu の例で（2027-01-01）</a></li><li><a href="#qa">`@builtin` は、頂点シェーダーが GPU に送りたい物・受け取りたい物を書くのか（2027-01-01）</a></li><li><a href="#qa">シェーダーへの入力と出力の一覧（WebGL2 → WebGPU）（2027-01-01）</a></li><li><a href="#qa">WebGL2 の `gl_` の変数とフレームバッファーは違うのか（2027-01-01）</a></li><li><a href="#qa">WebGL2 の描画モードと WebGPU の描画モードは同じか（2027-01-01）</a></li></ul>
+<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li><li><a href="#qa">WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</a></li><li><a href="#qa">大量のモデルデータ（CAD の組立品）では、この3つが一番速い仕組みか（2026-12-31）</a></li><li><a href="#qa">詰まる所を順に外す手順と手法を図解で（2026-12-31）</a></li><li><a href="#qa">attribute・uniform・varying と、WebGPU の builtin・location・uniform の関係（2027-01-01）</a></li><li><a href="#qa">`vec4f` の `w` とは何か。`@location` はグローバル変数か（2027-01-01）</a></li><li><a href="#qa">WebGL2 の変数を WebGPU に置き換えるときの対応（思い違いの整理）と、varying が出てくるコード（2027-01-01）</a></li><li><a href="#qa">`ch02_07_ajax-cone.html` で builtin を使わずに `@location(0)` で渡しているのはなぜか。頂点シェーダーは GPU ではないのか。attribute と uniform の使い分け（2027-01-01）</a></li><li><a href="#qa">座標データはすべて自分で用意したものでは？ attribute と uniform の使い分けを study-webgpu の例で（2027-01-01）</a></li><li><a href="#qa">`@builtin` は、頂点シェーダーが GPU に送りたい物・受け取りたい物を書くのか（2027-01-01）</a></li><li><a href="#qa">シェーダーへの入力と出力の一覧（WebGL2 → WebGPU）（2027-01-01）</a></li><li><a href="#qa">WebGL2 の `gl_` の変数とフレームバッファーは違うのか（2027-01-01）</a></li><li><a href="#qa">WebGL2 の描画モードと WebGPU の描画モードは同じか（2027-01-01）</a></li><li><a href="#qa">WebGL2 では描画モードを簡単に切り替えられるのか（2027-01-01）</a></li></ul>
 <p>章を読みながら出た質問と、その答え。教本（<a href="index.html">notes.md</a>）の続き。新しい質問は末尾に足す。</p>
 <section id="qa"><h2>「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</h2>
 <p>「三角形（と点・線）を、画面のピクセルに塗り分けるだけの装置」という意味。3D のことは何も知らない。</p>
@@ -251,6 +251,21 @@ fn fragmentMain() -&gt; @location(0) vec4&lt;f32&gt; {
 <p><strong>2024年のコード</strong>：<code>src/webgpu/ch02/ch02_04_rendering-modes.html</code> に食い違いが2つある（<code>triangle-fan</code> の代わりの番号の3つ目の三角形、<code>line-strip</code> が実は <code>LINE_LOOP</code> の代わり）。教本の第2章 8節に書き足した。</p>
 <p><strong>参考</strong></p>
 <ul><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-points.html" target="_blank" rel="noopener">WebGPU Fundamentals ポイント</a></li><li><a href="https://www.w3.org/TR/webgpu/#enumdef-gpuprimitivetopology" target="_blank" rel="noopener">WebGPU 仕様 GPUPrimitiveTopology</a></li><li><a href="https://www.w3.org/TR/webgpu/#dom-gpuprimitivestate-stripindexformat" target="_blank" rel="noopener">WebGPU 仕様 stripIndexFormat</a></li></ul>
+</section>
+<section id="qa"><h2>WebGL2 では描画モードを簡単に切り替えられるのか（2027-01-01）</h2>
+<p>命令の上では簡単。<code>gl.drawElements</code> の第1引数を変えるだけで、同じプログラム・同じ VAO のまま形が変わる。WebGPU は形ごとにパイプラインが要る。</p>
+<pre data-lang="js"><code>// WebGL2：引数を変えるだけ
+gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+gl.drawElements(gl.LINES,     count, gl.UNSIGNED_SHORT, 0);
+
+// WebGPU：読み込み時に形ごとのパイプラインを作っておき、描くときは選ぶだけ
+const pipelines = {
+  triangles: device.createRenderPipeline({ ...base, primitive: { topology: 'triangle-list' } }),
+  lines:     device.createRenderPipeline({ ...base, primitive: { topology: 'line-list' } }),
+};
+pass.setPipeline(pipelines[mode]);</code></pre>
+<ul><li><strong>ただし番号は変わることが多い</strong>：同じ番号を別の形で読んでも、欲しい絵にはならない。三角形の番号 <code>[0,1,2, 2,3,4]</code> を線で読むと <code>0-1</code>・<code>2-2</code>・<code>3-4</code> になる。輪郭（稜線）を線で描くなら、辺の番号を別に作る。2024年のコードも、形を変えるたびに番号を入れ替えている。これは WebGL2 でも WebGPU でも同じ</li><li><strong>WebGPU の手間は読み込み時だけ</strong>：パイプラインを作るのは重いが、起動時や読み込み時に1回作っておけば、切り替えは <code>setPipeline</code> だけで軽い。シェーダーモジュールやバインドグループの形（レイアウト）は共有できるので、違うのは <code>primitive.topology</code> の1か所</li><li><strong>WebGL2 の「簡単」の裏側</strong>：形を描くたびに渡すので、ブラウザーは描くたびに組み合わせを確かめる。WebGPU は作るときに1回確かめ、描くときは確かめ直さない</li></ul>
+<p><strong>大量のモデルデータでは</strong>：面（三角形）と稜線（線）を重ねて描くことが多い。どちらの API でも、面用の番号と辺用の番号を別に持ち、WebGPU なら <code>triangle-list</code> と <code>line-list</code> の2つのパイプラインを読み込み時に作っておく（第2章の施策「稜線をまとめて描き、太い線は四角形で描く」）</p>
 </section>
 <nav class="bottom"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 </div>

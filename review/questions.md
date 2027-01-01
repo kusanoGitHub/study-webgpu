@@ -42,3 +42,4 @@
 | 2027-01-01 | 2 | 質問 | シェーダーへの入力と出力の一覧（WebGL2 → WebGPU）。道は4つ：頂点バッファー（`@location`）、バインドグループ（`@group`/`@binding`：uniform・storage・テクスチャ・サンプラー）、段と段のあいだ（`@location`）、決まった処理（`@builtin`）。ほかにパイプラインの定数 `override` | [ch02/qa.md](ch02/qa.md) | |
 | 2027-01-01 | 2 | 質問 | `gl_` の変数はシェーダーの中の1回分の値、フレームバッファーは結果を書き込む先の絵。フラグメントの出力がフレームバッファーの色に書かれる。JS の `gl.` と GLSL の `gl_` は別物。WebGPU ではフレームバッファー＝描画パスの `colorAttachments`・`depthStencilAttachment` | [ch02/qa.md](ch02/qa.md) | |
 | 2027-01-01 | 2 | 質問 | 描画モードは同じではない。WebGL2 は7種類、WebGPU は5種類（`LINE_LOOP`・`TRIANGLE_FAN` が無い）。WebGL2 は描くたびに選び、WebGPU はパイプラインで決める。2024年のコードの `triangle-fan` の番号に誤り | [ch02/qa.md](ch02/qa.md) | |
+| 2027-01-01 | 2 | 質問 | WebGL2 は `drawElements` の引数を変えるだけで形が変わるが、欲しい絵にするには番号も変わることが多い（両 API 共通）。WebGPU は形ごとのパイプラインを読み込み時に作り、描くときは `setPipeline` で選ぶだけ | [ch02/qa.md](ch02/qa.md) | |
