@@ -179,3 +179,21 @@ struct VSOut {
 - [WebGPU Fundamentals WGSL（属性）](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-wgsl.html#属性)
 - [WebGPU Fundamentals 透視投影](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-perspective-projection.html)
 - [WebGL2 Fundamentals 3D Perspective](https://webgl2fundamentals.org/webgl/lessons/ja/webgl-3d-perspective.html)
+
+## WebGL2 の変数を WebGPU に置き換えるときの対応（思い違いの整理）と、varying が出てくるコード（2027-01-01）
+
+**思い違い**：attribute は `gl_Position` のようなもので、WebGPU では `@builtin` になる、ではない。
+
+| WebGL2 | 何か | WebGPU |
+|---|---|---|
+| attribute（`in vec3 aPosition;`） | 頂点バッファーから、頂点ごとに読む入力 | 頂点シェーダーの引数の **`@location(N)`**。JS 側はパイプラインの `shaderLocation: N` |
+| `gl_Position` | 頂点シェーダーが GPU に返す位置（attribute ではない） | 出力の **`@builtin(position)`** |
+| uniform | 全部の頂点・ピクセルで同じ値 | **uniform バッファー**に書き、**バインドグループ**で渡す。シェーダーでは `@group(0) @binding(0) var<uniform> u: Uniforms;` と宣言し、型は構造体 |
+| varying（`out`／`in`） | 頂点 → フラグメントへ渡す値 | 頂点の出力の構造体と、フラグメントの引数の **`@location(N)`** |
+
+- uniform の理解は合っている：バッファーを作り、バインドグループにまとめ、シェーダーでは構造体の変数として読む。`@group` がバインドグループの番号、`@binding` がその中の何番目か
+- 覚え方：**頂点ごと・ピクセルごとに流れる値は `@location`、全体で同じ値は `@group`/`@binding`、GPU の決まった値は `@builtin`**
+
+**varying が出てくるコード**
+- study-webgpu の WebGPU 版で、頂点からフラグメントへ値を渡す（varying に当たる）最初のコードは **第3章** の `src/webgpu/ch03/ch03_01_goraud-lambert.html`（815〜880行あたり）。`struct VertexOutput` に `@builtin(position)` と `@location(0) fragColor` があり、フラグメントシェーダーが同じ構造体を引数で受け取る。同じファイルに、uniform（`struct Uniforms` と `@group(0) @binding(0)`）と、頂点の入力（`@location(0) position`・`@location(1) normal`）もそろっている
+- 第2章のコードには varying は出てこない。WebGL2 版も同じで、最初は第3章の `src/webgl2/ch03/ch03_01_goraud-lambert.html`（第1章の `ch01_04_showroom.html` にもあるが、WebGPU 版はまだ置き換えていない）
