@@ -65,7 +65,7 @@
 - [MDN 〈ページ名〉](〈URL〉)
 ```
 
-- 参考は、wno.jp の記事 → [WebGPU Fundamentals](https://webgpufundamentals.org/ja/)・[WebGL2 Fundamentals](https://webgl2fundamentals.org/webgl/lessons/ja/)（そこに載っている話題）→ MDN・仕様・Chrome の解説、の順に並べる
+- 参考は、wno.jp の記事 → [WebGPU Fundamentals](https://webgpufundamentals.org/webgpu/lessons/ja/)・[WebGL2 Fundamentals](https://webgl2fundamentals.org/webgl/lessons/ja/)（そこに載っている話題）→ MDN・仕様・Chrome の解説、の順に並べる
 - まだ記事が無い論点は「（記事予定）」と書き、[questions.md](questions.md) に候補として積む。記事ができたら注記を外す
 - wno.jp/webgl はまだ無い（2026-12-26 時点で 404）。WebGL2 の記事はここに作っていく
 
