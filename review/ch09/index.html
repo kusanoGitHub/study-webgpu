@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第9章 総まとめ（車のショールーム） — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><a href="../ch08/index.html">← 第8章</a>計画<a href="../ch10/index.html">第10章 →</a></nav>
+<h1>第9章 総まとめ（車のショールーム） — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch09/</code>（01_scaffolding 〜 04_showroom-delta-ray）と <code>src/webgpu/ch09/9_3/</code></p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>この章は、これまでの部品（カメラ・光・読み込み・操作パネル）を組み合わせて、車のモデルを表示するアプリにまとめる章。<br>WebGPU に置き換えるときの主題は「1フレームをどう組み立てるか」。何を最初に1回だけ作り、何を毎フレーム更新し、どの順で描くか。描画の速さは、ほぼここで決まる。<br>あわせて、WebGL2 では属性1つで済んだアンチエイリアス（MSAA）を、WebGPU では自分で組む。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<ol><li><code>Program</code>・<code>Scene</code>・<code>Clock</code> などの部品で骨組みを作る（<code>ch09_01_scaffolding</code>）</li><li>車は部品ごとの JSON に分かれていて、<code>scene.loadByParts(path, partsCount)</code> で全部読む。車種によって 6〜150 部品（<code>ch09_03</code> の <code>carModelData</code>）</li><li>光は4つ。位置・拡散色・鏡面色を配列の uniform で1回送る</li><li>毎フレーム <code>scene.traverse</code> で全部品をたどり、部品ごとに次をする<ul><li>行列の uniform を送る</li><li>マテリアルの uniform（<code>uKa</code>・<code>uKd</code>・<code>uKs</code>・<code>uNs</code>・<code>uD</code>・<code>uIllum</code>）を送る</li><li><code>bindVertexArray</code> で頂点をつなぐ</li><li><code>drawElements</code> で描く（ワイヤーフレームなら <code>gl.LINES</code>）</li></ul></li><li>操作パネル（dat.GUI）で、車種・光の色・部品の色を変える</li></ol>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="js"><code>// ── 最初に1回 ──
+const frameLayout    = device.createBindGroupLayout({ /* group 0：カメラ・光 */ });
+const materialLayout = device.createBindGroupLayout({ /* group 1：マテリアル */ });
+const objectLayout   = device.createBindGroupLayout({ /* group 2：物の行列（dynamic offset） */ });
+const layout = device.createPipelineLayout({ bindGroupLayouts: [frameLayout, materialLayout, objectLayout] });
+
+const pipelines = new Map();                             // パイプラインのキャッシュ
+function getPipeline(key) {                              // key 例："opaque|triangle|msaa4"
+  if (!pipelines.has(key)) pipelines.set(key, device.createRenderPipeline(describe(key, layout)));
+  return pipelines.get(key);
+}
+// 物ごとのバインドグループも、ここで作って持っておく
+
+// ── 毎フレーム ──
+device.queue.writeBuffer(frameUniform, 0, cameraAndLights);   // 1回
+device.queue.writeBuffer(objectUniform, 0, allMatrices);      // 動いた物の分だけ、まとめて1回
+
+const pass = encoder.beginRenderPass({
+  colorAttachments: [{ view: msaaView, resolveTarget: context.getCurrentTexture().createView(),
+                       loadOp: 'clear', storeOp: 'discard' }],
+  depthStencilAttachment: { /* sampleCount 4 の深度 */ },
+});
+pass.setBindGroup(0, frameGroup);                        // 1回
+for (const batch of sortedDraws) {                       // pipeline → マテリアル → 頂点 の順に並べ替え済み
+  if (batch.pipeline !== current.pipeline) pass.setPipeline(batch.pipeline);
+  if (batch.material !== current.material) pass.setBindGroup(1, batch.material);
+  pass.setBindGroup(2, objectGroup, [batch.offset]);
+  pass.setVertexBuffer(0, batch.vertex);
+  pass.setIndexBuffer(batch.index, 'uint16');
+  pass.drawIndexed(batch.count);
+}
+pass.end();</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td><code>getContext('webgl2', { antialias: true })</code></td><td>多重サンプルのテクスチャ（<code>sampleCount: 4</code>）に描き、<code>resolveTarget</code> に画面を渡す</td><td>パイプラインの <code>multisample.count</code> も 4 にする</td></tr><tr><td><code>useProgram</code> ＋ <code>enable/disable</code> の組み合わせ</td><td>パイプライン（作ったら変えられない）</td><td>組み合わせの数だけパイプラインを作る</td></tr><tr><td><code>gl.uniform3fv</code> を部品ごとに何回も</td><td>uniform バッファに書き、バインドグループで渡す</td><td>更新の頻度で group を分ける</td></tr><tr><td><code>scene.traverse</code> の順に描く</td><td>描く前に並べ替える</td><td>切り替えを減らすため</td></tr><tr><td>なし</td><td>render bundle（決まった描画の列を録って使い回す）</td><td></td></tr><tr><td><code>EXT_disjoint_timer_query_webgl2</code>（使えない環境も多い）</td><td><code>timestamp-query</code>（使えるなら装置を受け取るときに宣言）</td><td>GPU の時間を測る</td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) 「切り替え」が高い理由が、形になって見える</strong><br>WebGL2 では、<code>useProgram</code> や <code>enable(BLEND)</code> をいつ呼んでも、エラーにはならない。どれが高くつくかは見えにくい。WebGPU では、シェーダー・頂点の並び・ブレンド・深度・描き先の形式を、全部まとめて1つのパイプラインに固める。作るのは重く（シェーダーの変換が走る）、切り替えるのは比較的軽い。だから「パイプラインは最初に作って使い回す」「描く順を並べ替えて切り替えを減らす」が設計の中心になる。</p>
+<p><strong>(2) uniform は「値を送る」から「バッファを差し込む」へ</strong><br>WebGL2 は <code>gl.uniform*</code> で値を1つずつ送る。WebGPU は値をバッファに書き、バッファをバインドグループに束ねて、描く前に差し込む。差し込みはグループ単位なので、変わる頻度で分けると差し込む回数が減る。</p>
+<ul><li>group 0：フレームごと（カメラ・光）</li><li>group 1：マテリアルごと</li><li>group 2：物ごと</li></ul>
+<p><strong>(3) アンチエイリアスは自分で組む</strong><br>WebGL2 は属性 <code>antialias: true</code> で、画面のバッファが自動で多重サンプルになる。WebGPU では次の4つを自分でそろえる。</p>
+<ul><li><code>sampleCount: 4</code> のテクスチャを作る</li><li>それを描き先にする</li><li>描き終わりに1サンプルの画面へまとめる（resolve）ため、<code>resolveTarget</code> を渡す</li><li>深度テクスチャもパイプラインも 4 にそろえる</li></ul>
+<p>手間は増えるが、「ピッキング用の描き先は MSAA にしない」のような使い分けが自由にできる。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<p>物の数を N とすると、毎フレームの CPU の仕事は「N × 1回の描画に必要な命令の数」で決まる。減らす方向は2つ。</p>
+<p><strong>1回あたりの命令を減らす</strong></p>
+<ul><li><strong>並べ替え</strong>：パイプライン → マテリアルのバインドグループ → 頂点バッファ、の順にキーを作って並べ替える。同じパイプラインの物が続けば、<code>setPipeline</code> は種類の数だけで済む。半透明の物だけは見た目の正しさのために「奥から手前」の順にする。これは速さのためではない。</li><li><strong>更新頻度で分ける</strong>：カメラと光は group 0 に入れ、フレームに1回だけ差し込む。物ごとに毎回送り直さない。</li><li><strong>物ごとの行列は1本のバッファにまとめる</strong>：物ごとにバッファを作らず、1本の大きなバッファに並べる。ずらし位置（dynamic offset）で指すか、ストレージバッファにして <code>instance_index</code> で引く。書き込みも <code>writeBuffer</code> 1回で済む。dynamic offset は 256 バイト（<code>minUniformBufferOffsetAlignment</code> の既定値）の倍数にそろえる。</li><li><strong>毎フレーム作らない</strong>：バッファ・バインドグループ・パイプライン・シェーダーは最初に作る。毎フレーム作るのは、コマンドエンコーダーと描画パスだけ。</li></ul>
+<p><strong>命令の数そのものを減らす</strong></p>
+<ul><li><strong>同じジオメトリーはインスタンスで</strong>：同じジオメトリーの物は <code>drawIndexed(count, instanceCount)</code> の1回にまとめる（第5章）。</li><li><strong>render bundle</strong>：変わらない描画の列を一度録っておき、毎フレーム <code>executeBundles</code> で再生する。JS で命令を組み立て直す手間と、検証の手間が減る。中で使うバッファの中身は書き換えてよいので、カメラが動いても録り直さずに済む。</li><li><strong>GPU に選ばせる</strong>：見えている物の選別まで GPU に任せる（第10章の間接描画）。</li></ul>
+<p><strong>測る</strong></p>
+<ul><li><code>timestamp-query</code> で、描画パスの始めと終わりの GPU の時刻を取る。CPU の時間（<code>performance.now()</code>）と比べて、どちらが詰まっているかを見る。CPU が詰まっているなら命令を減らす。GPU が詰まっているなら描くピクセルや頂点を減らす。</li></ul>
+<p><strong>物が10万個なら</strong><br>物ごとに <code>setBindGroup</code> と <code>drawIndexed</code> を呼ぶ形は、それだけで CPU が足りなくなる。形の種類ごとにインスタンスにまとめ、物ごとの行列や色はストレージバッファに入れる。描画の回数を「形の種類 × パイプラインの種類」まで減らすのが基本の形。</p>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>MSAA の組み方</strong>：テクスチャの <code>sampleCount: 4</code>、パイプラインの <code>multisample: { count: 4 }</code>、パスの <code>resolveTarget</code>。多重サンプルのテクスチャ自体は resolve した後は要らないので、<code>storeOp: 'discard'</code> にできる。WebGPU で選べるサンプル数は 1 か 4。</li><li><strong>パイプラインのキャッシュ</strong>：組み合わせ（不透明か半透明か、三角形か線か、MSAA かどうか…）をキーにして、作ったパイプラインを <code>Map</code> に持つ。最初の描画の前に作っておくと、途中でカクつかない。作るときに待ちたくないなら <code>createRenderPipelineAsync</code> を使う。</li><li><strong>パイプラインのレイアウトを共有する</strong>：<code>layout: 'auto'</code> ではなく、<code>createBindGroupLayout</code> と <code>createPipelineLayout</code> を明示する。そうすると、別のパイプラインでも同じバインドグループをそのまま使える。パイプラインを切り替えても、同じ group 番号に同じレイアウトが入っていれば、差し込んだバインドグループは有効なまま。</li><li><strong>render bundle</strong>：<code>device.createRenderBundleEncoder({ colorFormats, depthStencilFormat, sampleCount })</code> で録り、<code>pass.executeBundles([bundle])</code> で再生する。形式とサンプル数は、再生するパスと一致させる。再生の後は、パイプラインやバインドグループの設定が消えるので、続けて描くなら設定し直す。</li><li><strong>timestamp-query</strong>：<code>adapter.features.has('timestamp-query')</code> を確かめてから <code>requestDevice({ requiredFeatures: ['timestamp-query'] })</code>。描画パスの <code>timestampWrites</code> に書き込み先を渡す。<code>resolveQuerySet</code> で <code>QUERY_RESOLVE</code> 用のバッファに移し、読み取り用のバッファ（<code>COPY_DST | MAP_READ</code>）へコピーしてから <code>mapAsync</code> で読む。値はナノ秒の整数（<code>BigUint64Array</code> で読む）。プライバシー対策で精度が落とされている場合がある。</li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong>MSAA は全部そろえる</strong>：描き先、深度テクスチャ、パイプラインのサンプル数が1つでも違うとエラー。<code>resolveTarget</code> の方は1サンプルで、形式は描き先と同じにする。</li><li><strong>半透明は別のパイプライン</strong>：ブレンドを付け、深度の書き込み（<code>depthWriteEnabled</code>）を切ったパイプラインを用意する。不透明を全部描いた後に、奥から順に描く。</li><li><strong>リサイズで作り直すもの</strong>：MSAA のテクスチャと深度テクスチャ。古いものは <code>destroy()</code> する。</li><li><strong><code>configure</code> に <code>size</code> は無い</strong>：画面の大きさは <code>canvas.width</code> と <code>canvas.height</code> で決まる。<code>size</code> を渡している例を見かけるが、今の仕様には無い（渡しても使われない）。</li><li><strong>uniform の並びの詰め物</strong>：WGSL の <code>vec3&lt;f32&gt;</code> は 16 バイト境界にそろう。JS 側で詰め物（パディング）を入れ忘れると、値が1つずつずれる。</li><li><strong>描いた後に更新すると1フレーム遅れる</strong>：「uniform を書く → 描く」の順にする。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<p><code>src/webgpu/ch09/9_3/ch09_03_showroom-controls.html</code> は、この章の主題「1フレームの組み立て」の悪い例として、そのまま教材になる。WebGPU 版は 9_3 の1つだけで、WebGL2 版の <code>ch09_01</code>・<code>02</code>・<code>04</code> に当たるものは書いていない。</p>
+<ul><li><strong>描画ループ（<code>draw</code>）</strong>：部品ごとに <code>setPipeline</code>・<code>setBindGroup</code>・<code>setVertexBuffer</code>・<code>setIndexBuffer</code>・<code>drawIndexed</code> を全部呼んでいる。ほとんどの部品は三角形のパイプラインなのに、毎回 <code>setPipeline</code> している。直し方は次の3つ。<ol><li>部品を「パイプライン → 頂点」の順に並べ替える</li><li>直前と同じなら <code>setPipeline</code> を呼ばない</li><li>部品の行列は全部同じ（車全体で1つの <code>modelViewMatrix</code>）なので、group 0 に1回だけ入れる。部品ごとに差し込むのはマテリアルだけにする</li></ol></li><li><strong><code>updateUniforms</code></strong>：毎フレーム、部品ごとに次の3つをしている。150 部品の車なら毎フレーム 150 個のバインドグループが作られては捨てられる。<ul><li><code>new Float32Array</code> を作る</li><li><code>writeBuffer</code> で書く</li><li><code>createBindGroup</code> でバインドグループを作り直す</li></ul></li></ul>
+<p>  バッファは同じものを使い続けているので、バインドグループは <code>setupBuffers</code> で1回作れば十分。</p>
+<ul><li><strong>同じ値を部品の数だけ書いている</strong>：光の位置・拡散色・鏡面色（4つ × 3種類）と、カメラの行列が、全部品の uniform に入っている。どれも全部品で同じ値。group 0 にまとめれば、書くのはフレームに1回。</li><li><strong><code>render</code></strong>：<code>draw()</code> の後に <code>updateUniforms()</code> を呼んでいるので、画面に出るのは1フレーム前の値になる。順番を逆にする。</li><li><strong>半透明</strong>：三角形のパイプラインはブレンドをコメントアウトしている（WebGL2 版も <code>gl.enable(gl.BLEND)</code> が無いのに合わせた、とコメントにある）。そのため、uniform の <code>alpha</code>（<code>object.d</code>）は画面に効いていない。半透明の部品があるなら、不透明用と半透明用の2つのパイプラインに分ける。</li><li><strong><code>autoResizeCanvas</code></strong>：リサイズのたびに深度テクスチャを作り直しているが、古いものを <code>destroy()</code> していない。<code>context.configure</code> に <code>size</code> を渡しているが、今の仕様には無い。</li><li><strong>MSAA が無い</strong>：WebGL2 版は既定でアンチエイリアスが効いているので、見比べると WebGPU 版は線がギザギザに見えるはず。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/msaa" target="_blank" rel="noopener">wno.jp/webgpu multisample</a></li><li><a href="https://wno.jp/webgpu/render-bundle" target="_blank" rel="noopener">wno.jp/webgpu render bundle</a></li><li><a href="https://wno.jp/webgpu/timestamp-query" target="_blank" rel="noopener">wno.jp/webgpu timestamp-query</a></li><li><a href="https://wno.jp/webgpu/bind-group" target="_blank" rel="noopener">wno.jp/webgpu bind group</a></li><li><a href="https://wno.jp/webgpu/blending" target="_blank" rel="noopener">wno.jp/webgpu blend</a></li><li><a href="https://wno.jp/webgpu/instancing" target="_blank" rel="noopener">wno.jp/webgpu インスタンス</a></li><li>wno.jp/webgpu パイプラインのキャッシュと描く順の並べ替え（記事予定）</li><li>wno.jp/webgl antialias 属性と多重サンプルのレンダーバッファ（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/#dictdef-gpumultisamplestate" target="_blank" rel="noopener">WebGPU 仕様 GPUMultisampleState</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createRenderPipelineAsync" target="_blank" rel="noopener">MDN GPUDevice.createRenderPipelineAsync()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/setBindGroup" target="_blank" rel="noopener">MDN GPURenderPassEncoder.setBindGroup()</a>（dynamic offset）</li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createRenderBundleEncoder" target="_blank" rel="noopener">MDN GPUDevice.createRenderBundleEncoder()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/executeBundles" target="_blank" rel="noopener">MDN GPURenderPassEncoder.executeBundles()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUCommandEncoder/resolveQuerySet" target="_blank" rel="noopener">MDN GPUCommandEncoder.resolveQuerySet()</a></li><li><a href="https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/" target="_blank" rel="noopener">Khronos EXT_disjoint_timer_query_webgl2</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>総まとめの章なので、ここでは個々の技より「どこが遅いかを測って見つけ、1フレームを組み立て直す」進め方をまとめる。大量のモデルデータでは、遅さの原因が CPU 側（命令の数）か GPU 側（頂点・ピクセル）かで、効く施策がまったく違う。</p>
+<h3>測ってから直す</h3>
+<ul><li><strong>何が速くなるか</strong>：直接は何も速くならない。効かない施策に時間を使わずに済む</li><li><strong>WebGL2 では</strong>：Chrome DevTools の Performance で、JS とブラウザの GPU 処理の時間を見る。GPU の時間は拡張 <code>EXT_disjoint_timer_query_webgl2</code>（<code>TIME_ELAPSED_EXT</code>）で測る（Chrome と Edge は対応、Firefox は無効）。命令の列を1フレーム分取り出して見るなら Spector.js</li><li><strong>WebGPU では</strong>：機能 <code>'timestamp-query'</code> を頼み、パスの <code>timestampWrites</code> で始めと終わりの時刻を書き、<code>resolveQuerySet</code> でバッファに書き出し、<code>copyBufferToBuffer</code> で読み出し用のバッファに写してから <code>mapAsync</code> で読む（<code>QUERY_RESOLVE</code> のバッファは <code>MAP_READ</code> を併せ持てないため）。Chrome は通常、時刻を 100 マイクロ秒単位に丸める（<code>chrome://flags</code> の WebGPU Developer Features を有効にすると丸めが外れる。開発用）。命令の列を見るなら、Chrome 拡張の WebGPU Inspector がある</li><li><strong>大量のモデルデータでの効きどころ</strong>：部品数・表示モード（稜線・断面・半透明）ごとに時間を記録しておくと、どの表示で遅くなるかが分かる</li><li><strong>注意</strong>：GPU の時間は描画を出してから後で届く。1フレームの中で待って読まない</li></ul>
+<h3>CPU と GPU のどちらが詰まっているか見分ける</h3>
+<ul><li><strong>何が速くなるか</strong>：施策の選び方。ねらいを外さない</li><li><strong>WebGL2 では</strong>：キャンバスの解像度（<code>canvas.width/height</code>）を下げる。速くなれば GPU のピクセルの計算が重い。変わらなければ、CPU 側の描画の命令の数か、頂点の数が効いている。DevTools で JS の時間が長ければ CPU 側</li><li><strong>WebGPU では</strong>：同じ見分け方が使える。CPU 側なら <code>setPipeline</code>・<code>setBindGroup</code>・<code>draw</code> の回数を数える。timestamp-query でパスごとの GPU の時間を見て、どのパスが重いかを絞る</li><li><strong>大量のモデルデータでの効きどころ</strong>：部品が多いと、まず CPU 側（描画の命令の数）が詰まることが多い。その場合、シェーダーを軽くしても速くならず、インスタンス描画・結合・GPU 駆動の描画（第10章）が効く</li><li><strong>注意</strong>：キャンバスの大きさを <code>devicePixelRatio</code> に合わせると、2 の画面ではピクセル数が4倍になり、GPU 側が詰まりやすい</li></ul>
+<h3>1フレームの組み立てを整える</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側。命令の数と、毎フレーム作り直す物が減る</li><li><strong>WebGL2 では</strong>：プログラム・VAO・テクスチャの切り替えが少なくなる順に並べ替える。uniform は変わった時だけ送る。UBO（uniform ブロック）でまとめて送る</li><li><strong>WebGPU では</strong>：パイプラインとバインドグループは起動時に作ってキャッシュし、毎フレームは作らない。描く順をパイプライン → バインドグループ → バッファで並べる。バインドグループは更新の頻度で分ける（group 0＝フレームごと、1＝マテリアルごと、2＝物ごと）。<code>queue.submit</code> は1フレームに1回程度。中身が変わらない描画の列は render bundle にして再生する</li><li><strong>大量のモデルデータでの効きどころ</strong>：部品の数だけ毎フレーム何かを作ると、それだけで1フレームの時間を使い切る。カメラが動くだけなら、毎フレーム書き換えるのは group 0 のカメラの行列だけで済む作りにする</li><li><strong>注意</strong>：並べ替え自体にも CPU の時間がかかる。部品が変わらない間は、並べ替えた結果を使い回す</li></ul>
+<h3>アンチエイリアスの費用を選ぶ</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側のピクセルの処理とメモリの量</li><li><strong>WebGL2 では</strong>：コンテキスト属性 <code>antialias: true</code>（ブラウザ任せの MSAA）。自前なら <code>gl.renderbufferStorageMultisample</code> と <code>gl.blitFramebuffer</code>。後処理の FXAA はシェーダー1枚で済む</li><li><strong>WebGPU では</strong>：パイプラインの <code>multisample: { count: 4 }</code>、描き先を <code>sampleCount: 4</code> のテクスチャにして <code>resolveTarget</code> に解決する（サンプル数は 1 か 4）。後処理の FXAA も使える</li><li><strong>大量のモデルデータでの効きどころ</strong>：稜線（細い線）が多いので、アンチエイリアスは見た目に効く。回転中は切って、止まったら MSAA で描き直す、という切り替えもある</li><li><strong>注意</strong>：MSAA は描き先のメモリが4倍になる。WebGPU では、MSAA の有無を切り替えるとパイプラインも別のものが要る（<code>multisample.count</code> が焼き込まれるため）</li></ul>
+<p><strong>この節の出典</strong></p>
+<ul><li><a href="https://developer.chrome.com/docs/web-platform/webgpu/developer-features" target="_blank" rel="noopener">Chrome：WebGPU developer features（timestamp の丸め）</a></li><li><a href="https://registry.khronos.org/webgl/extensions/EXT_disjoint_timer_query_webgl2/" target="_blank" rel="noopener">Khronos：EXT_disjoint_timer_query_webgl2</a></li><li><a href="https://spector.babylonjs.com/" target="_blank" rel="noopener">Spector.js</a></li><li><a href="https://github.com/brendan-duncan/webgpu_inspector" target="_blank" rel="noopener">WebGPU Inspector（GitHub）</a></li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。パイプラインを止まらずに作る方法と render bundle は、第1章に挙げた Brandon Jones さんの講義の後半（WebGPU tips）にある。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=fAERZC4PjnI" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/fAERZC4PjnI/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=fAERZC4PjnI" target="_blank" rel="noopener">WebGL2: Multisample anti-aliasing（framebuffer object technique 4）</a><span class="vm">Andrew Adamson・20分</span><p>自前の描き先で MSAA を使う。マルチサンプルのレンダーバッファに描き、<code>blitFramebuffer</code> でテクスチャへ写す。MSAA が効かない場面の話もある。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=lQdNdLEUB4M" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/lQdNdLEUB4M/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=lQdNdLEUB4M" target="_blank" rel="noopener">WebGPU (56): Anti-Aliasing: MSAA</a><span class="vm">Dr. Xu・18分・2022年</span><p>サンプル数 4 のテクスチャに描き、<code>resolveTarget</code> で画面へ写す。コードを貼りながら進む形式で、2022年のコード。</p></div></li></ul>
+</section>
+<nav class="bottom"><a href="../ch08/index.html">← 第8章</a>計画<a href="../ch10/index.html">第10章 →</a></nav>
+</div>
+</html>

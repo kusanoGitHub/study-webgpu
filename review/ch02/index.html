@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第2章 描画 — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><a href="../ch01/index.html">← 第1章</a>計画<a href="../ch03/index.html">第3章 →</a></nav>
+<h1>第2章 描画 — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch02/</code>（01_square 〜 09_ajax-car-final）と <code>src/webgpu/ch02/</code>（06_cone は無い。03_square-vao はコメントだけ）</p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>WebGL2 は「バッファを作り、属性の読み方を教え、描くときに <code>drawElements(gl.TRIANGLES, …)</code> で形を指定する」。<br>WebGPU は「シェーダー・頂点の読み方・形（三角形か線か）・深度・ブレンド・描き先の形式を、<strong>パイプライン</strong>という1つの変えられない部品に先に焼き込み、描くときはそれを選ぶだけ」。<br>描画の速さを決める一番大きな違いが、この章で出てくる。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<ol><li>GLSL で頂点シェーダーとフラグメントシェーダーを書き、<code>compileShader</code> → <code>linkProgram</code> でプログラムにする</li><li><code>gl.createBuffer()</code> → <code>gl.bufferData()</code> で頂点（位置）と番号（インデックス）を GPU に送る</li><li><code>gl.getAttribLocation()</code> で属性の場所を聞き、<code>gl.vertexAttribPointer()</code> で「何バイトごとに、何個の float を読むか」を教える</li><li>VAO（<code>createVertexArray</code>）に 2〜3 の設定を覚えさせ、描くときは <code>bindVertexArray</code> で呼び戻す</li><li><code>gl.drawElements(gl.TRIANGLES, 個数, gl.UNSIGNED_SHORT, 0)</code> で描く。第1引数を <code>gl.LINES</code> などに変えれば、同じデータを線でも点でも描ける</li><li>後半は JSON の模型（円すい、車の 178 部品）を <code>fetch</code> で読み、部品ごとに VAO を作って順に描く</li></ol>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="js"><code>const module = device.createShaderModule({ code: `
+  @vertex fn vs(@location(0) pos: vec3f) -&gt; @builtin(position) vec4f {
+    return vec4f(pos, 1);
+  }
+  @fragment fn fs() -&gt; @location(0) vec4f { return vec4f(1); }
+` });
+
+// 起動時に1回だけ作る。描く途中で作らない
+const pipeline = device.createRenderPipeline({
+  layout: 'auto',
+  vertex: {
+    module, entryPoint: 'vs',
+    buffers: [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }],
+  },
+  fragment: { module, entryPoint: 'fs', targets: [{ format: canvasFormat }] },
+  primitive: { topology: 'triangle-list', cullMode: 'none' },
+});
+
+const vbo = device.createBuffer({ size: vertices.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+device.queue.writeBuffer(vbo, 0, vertices);
+
+// 描く：パイプラインを選び、バッファを差し、描く
+pass.setPipeline(pipeline);
+pass.setVertexBuffer(0, vbo);
+pass.setIndexBuffer(ibo, 'uint16');
+pass.drawIndexed(indexCount);</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td>GLSL ＋ <code>compileShader</code> / <code>linkProgram</code></td><td>WGSL ＋ <code>createShaderModule</code></td><td>1つのモジュールに頂点用と色用の入口を両方書ける</td></tr><tr><td><code>gl.createBuffer</code> ＋ <code>gl.bufferData</code></td><td><code>device.createBuffer({ usage })</code> ＋ <code>queue.writeBuffer</code></td><td>何に使うか（usage）を作るときに宣言する</td></tr><tr><td><code>getAttribLocation</code> ＋ <code>vertexAttribPointer</code></td><td>パイプラインの <code>vertex.buffers</code>（<code>arrayStride</code> と <code>attributes</code>）</td><td>読み方は描くときではなくパイプラインに焼き込む</td></tr><tr><td>VAO（<code>bindVertexArray</code>）</td><td>読み方 → パイプライン、バッファ → <code>setVertexBuffer</code> を毎回</td><td>「バッファの差し込みを覚えておく箱」は無い（近いのは第9章の render bundle）</td></tr><tr><td><code>drawElements(gl.TRIANGLES / gl.LINES …)</code></td><td>パイプラインの <code>primitive.topology</code></td><td>形を変えたいなら、別のパイプラインが要る</td></tr><tr><td><code>gl.POINTS</code> ＋ <code>gl_PointSize</code></td><td><code>'point-list'</code>（大きさの指定なし、常に1ピクセル）</td><td>大きな点は四角形2枚で自分で描く</td></tr><tr><td><code>gl.lineWidth()</code></td><td>なし（常に1ピクセル）</td><td>WebGL2 でも多くの環境で1より太くならない</td></tr><tr><td><code>gl.LINE_LOOP</code> / <code>gl.TRIANGLE_FAN</code></td><td>なし</td><td>番号を並べ直して <code>line-strip</code> / <code>triangle-list</code> にする</td></tr><tr><td><code>gl.UNSIGNED_BYTE / SHORT / INT</code> の番号</td><td><code>'uint16'</code> / <code>'uint32'</code> だけ</td><td>8ビットの番号は無い</td></tr><tr><td><code>useProgram</code> ＋ <code>enable(gl.DEPTH_TEST)</code> ＋ <code>blendFunc</code> …</td><td>すべてパイプラインの中</td><td>描く時点で変えられるのは、ビューポート・シザー・ブレンド定数・ステンシル参照値くらい</td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) 「描くたびに組み合わせを確かめる」から「作るときに一度だけ確かめる」へ</strong><br>WebGL2 の <code>drawElements</code> が呼ばれると、ブラウザとドライバは「今のプログラム・今の属性・今の深度設定・今のブレンド設定…の組み合わせで描けるか」を確かめる。設定の組み合わせによっては、ドライバがシェーダーを内部で作り直すこともある。設定は描く直前まで変えられるので、確かめる作業も描くたびに起こる。<br>WebGPU のパイプラインは、作った後は一切変えられない。だから確かめる作業もシェーダーの変換も、作るときに1回で済む。描くときに残るのは「どのパイプラインを使うか」を選ぶことだけ。</p>
+<p><strong>(2) パイプラインに焼き込まれるもの</strong><br>次のどれか1つでも違えば、別のパイプラインになる。</p>
+<ul><li>シェーダー（頂点用・色用の入口）</li><li>頂点の読み方（<code>arrayStride</code>、属性の形式とずれ）</li><li>形（<code>topology</code>）、表裏の向き（<code>frontFace</code>）、裏面を捨てるか（<code>cullMode</code>）</li><li>深度とステンシルの設定（形式、比べ方、書くか）</li><li>ブレンドの設定（第6章）</li><li>描き先の色の形式（<code>targets[].format</code>）</li><li>MSAA のサンプル数（第9章）</li></ul>
+<p><strong>(3) 「1つの道具で何でも」から「物の種類ごとにパイプラインを持つ」へ</strong><br>WebGL2 では、同じプログラムのまま <code>gl.TRIANGLES</code> と <code>gl.LINES</code> を描く直前に切り替えられた。WebGPU では、面で描く物と線で描く物は別のパイプラインになる。実務では「不透明の面用」「半透明の面用」「線（辺）用」「選択中の強調用」のように、物の描き方ごとにパイプラインを用意し、起動時にまとめて作っておく。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<ul><li><strong>パイプラインを作るのは重い</strong>：シェーダーの変換を含むので時間がかかる。描画ループの中で作ると、その瞬間に画面が止まる。起動時に作り、<code>Map</code> などに「設定の組み合わせ → パイプライン」でしまっておく（キャッシュ）。</li><li><strong><code>createRenderPipelineAsync</code> を使う</strong>：同期版の <code>createRenderPipeline</code> は、変換が済むまで後の処理を待たせることがある。非同期版なら、作っている間も画面を動かし続けられる。模型を読み込みながらパイプラインを用意する、という使い方ができる。</li><li><strong>描く順を並べ替える</strong>：<code>setPipeline</code> は一般に切り替えの中で一番高くつく。同じパイプラインの物をまとめて描き、その中で同じバインドグループ（第3章）の物をまとめ、最後にバッファを差し替える。「パイプライン → バインドグループ → バッファ」の順で並べると、高い切り替えが一番少なくなる。</li><li><strong>物が10万個あったら</strong>：1個ずつ <code>setVertexBuffer</code> → <code>drawIndexed</code> を10万回呼ぶと、GPU より先に CPU（命令を録る側）が追いつかなくなる。対策は、(a) 頂点と番号を少数の大きなバッファにまとめ、<code>drawIndexed</code> の <code>firstIndex</code> と <code>baseVertex</code> で部品を指すこと、(b) 同じジオメトリーはインスタンス描画にまとめること（第5章）、(c) 形が違っても1つに結合して1回で描くこと。</li><li><strong>パイプラインの数を増やしすぎない</strong>：組み合わせ（シェーダーの種類 × 形 × ブレンド × 裏面…）をそのまま全部作ると数が膨らみ、切り替えも増える。色や透明度のような「値」はパイプラインではなくバッファで渡し、パイプラインは本当に描き方が違う物だけに分ける。</li></ul>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>GPURenderPipeline</strong>：上の 4 節のとおり。描画の設定のすべてを持つ、変えられない部品。<code>layout: 'auto'</code> にするとシェーダーから自動で決めてくれるが、第3章で見るように、パイプラインどうしでバインドグループを使い回せなくなる落とし穴がある。</li><li><strong>頂点のバッファと番号のバッファ</strong>：<code>createBuffer</code> の <code>usage</code> に <code>VERTEX</code> や <code>INDEX</code> と、書き込み先になるための <code>COPY_DST</code> を指定する。作った後で使い道は変えられない。</li><li><strong>topology</strong>：<code>point-list</code> / <code>line-list</code> / <code>line-strip</code> / <code>triangle-list</code> / <code>triangle-strip</code> の5つ。strip を番号のバッファで描くときは、パイプラインの <code>stripIndexFormat</code> を番号の型（<code>uint16</code> か <code>uint32</code>）と合わせる。</li><li><strong>WGSL</strong>：WebGPU のシェーダー言語。<code>vec3f</code> のように型を必ず書く。<code>f32</code> と <code>i32</code> は勝手に変換されない（<code>1</code> と <code>1.0</code> は場面によって別物）。頂点シェーダーの出力は <code>@builtin(position)</code>、属性の入力は <code>@location(n)</code> で、<code>n</code> はパイプラインの <code>shaderLocation</code> と対応する。</li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong><code>writeBuffer</code> の大きさは4バイトの倍数</strong>：<code>uint16</code> の番号が奇数個だと 2 バイト余る。4バイトの倍数に切り上げてから書く（2024年のコードはそうしている）。</li><li><strong>形を変えるにはパイプラインごと</strong>：WebGL2 の感覚で「線に切り替える」を描画中に書こうとすると、パイプラインを作り直すコードになってしまう。最初から両方作っておく。</li><li><strong>線は太くできない</strong>：CAD の辺を太く見せたいなら、線を細長い四角形（三角形2枚）にして描く。点も同じ。</li><li><strong>番号の上限</strong>：WebGPU の <code>uint16</code> で指せる番号は 0〜65,535 まで（65,535 が区切りになるのは strip の形のときだけ）。WebGL2 では 65,535 が常に区切りとして扱われるので 0〜65,534 まで。部品をまとめて1つのバッファにするときは <code>uint32</code> にする。</li><li><strong>パイプラインの描き先の形式と、実際の描き先の形式を合わせる</strong>：<code>targets[].format</code> が <code>getPreferredCanvasFormat()</code> とずれると、描く時点でエラーになる。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<ul><li><code>src/webgpu/ch02/ch02_03_square-vao.html</code>：中身はコメントだけで、「パイプラインが VAO の代わり」と書いている。半分だけ正しい。VAO が覚えていた「読み方」はパイプラインへ、「どのバッファか」は描くたびの <code>setVertexBuffer</code> へ、と2つに分かれた。</li><li><code>src/webgpu/ch02/ch02_04_rendering-modes.html</code>：GUI で形を変えるたびに <code>setupShadersAndPipeline()</code> でパイプラインを作り直し、バッファも作り直してから <code>releaseResources()</code> で捨てている。5種類の形のパイプラインを起動時に作って <code>Map</code> にしまい、選ぶだけにするのが WebGPU らしい書き方。</li><li><code>src/webgpu/ch02/ch02_05_state-machine.html</code>：冒頭のコメントに「バッファの使用方法（usage）を取得する API は無い」とあるが、今は <code>GPUBuffer.size</code> と <code>GPUBuffer.usage</code> で読める。</li><li><code>src/webgpu/ch02/ch02_09_ajax-car-final.html</code>：<ul><li>形が <code>line-strip</code> になっている。WebGL2 版は <code>gl.LINES</code>（WebGPU の <code>line-list</code>）で、線のつながり方が違うので、同じ絵にならない。</li><li>部品ごとのループの中で、毎回同じ <code>setBindGroup(0, uniformBindGroup)</code> を呼んでいる。バインドグループはパスの中で残り続けるので、ループの前に1回でよい。</li><li>178 部品それぞれに頂点バッファと番号のバッファを作り、178 回差し替えて描いている。1本のバッファにまとめて <code>firstIndex</code> / <code>baseVertex</code> で指せば、差し替えが無くなる。</li><li><code>uniformBindGroupLayout</code> を作っているのに使わず、<code>layout: 'auto'</code> にしている。</li><li>画面の大きさが変わるたびに <code>configure</code> に <code>size</code> を渡しているが、<code>size</code> は設定項目に無い（キャンバスの <code>width</code> / <code>height</code> に自動で合う）。また <code>setupUniforms()</code> が毎回新しいバッファとバインドグループを作り、古いものを捨てていない。</li><li>頂点バッファを大域変数1つに上書きしながら読み込んでいるので、終了時の <code>releaseResources()</code> は最後の部品のバッファしか消せない。</li></ul></li><li><code>src/webgpu/ch02/ch02_04_rendering-modes.html</code> の形ごとの番号（<code>TOPOLOGY_CONFIG</code>）：<ul><li><code>triangle-fan</code> の代わりの番号が <code>[0, 1, 2, 0, 2, 3, 2, 3, 4]</code> で、3つ目の三角形が <code>2, 3, 4</code> になっている。扇は頂点 0 を中心に回るので、正しくは <code>[0, 1, 2, 0, 2, 3, 0, 3, 4]</code>（WebGL2 版の <code>TRIANGLE_FAN</code> に <code>[0, 1, 2, 3, 4]</code> を渡したときと同じ三角形）。</li><li><code>line-strip</code> の番号が <code>[2, 3, 4, 1, 0, 2]</code> で、最後に始点の 2 へ戻って輪を閉じている。これは WebGL2 版の <code>LINE_LOOP</code> の代わり。WebGL2 版の <code>LINE_STRIP</code>（<code>[2, 3, 4, 1, 0]</code>、閉じない）に当たる形は無く、WebGL2 版の7種類に対して6種類しか選べない。</li></ul></li><li><code>src/webgpu/ch02/</code> に <code>ch02_06_cone.html</code> が無い（WebGL2 版にはある）。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/vertex-buffer" target="_blank" rel="noopener">wno.jp/webgpu 頂点のバッファ</a></li><li><a href="https://wno.jp/webgpu/index-buffer" target="_blank" rel="noopener">wno.jp/webgpu 番号のバッファ</a></li><li><a href="https://wno.jp/webgpu/vertex-shader" target="_blank" rel="noopener">wno.jp/webgpu 頂点シェーダー</a></li><li><a href="https://wno.jp/webgpu/fragment-shader" target="_blank" rel="noopener">wno.jp/webgpu フラグメントシェーダー</a></li><li><a href="https://wno.jp/webgpu/vertex-index" target="_blank" rel="noopener">wno.jp/webgpu vertex_index</a></li><li><a href="https://wno.jp/webgpu/primitive-topology" target="_blank" rel="noopener">wno.jp/webgpu topology</a></li><li>wno.jp/webgpu パイプラインの組み方とキャッシュ（記事予定）</li><li>wno.jp/webgl VAO と vertexAttribPointer（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/#render-pipelines" target="_blank" rel="noopener">WebGPU 仕様 GPURenderPipeline</a></li><li><a href="https://www.w3.org/TR/WGSL/" target="_blank" rel="noopener">WGSL 仕様</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createRenderPipeline" target="_blank" rel="noopener">MDN GPUDevice.createRenderPipeline()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createRenderPipelineAsync" target="_blank" rel="noopener">MDN GPUDevice.createRenderPipelineAsync()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/drawIndexed" target="_blank" rel="noopener">MDN GPURenderPassEncoder.drawIndexed()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUBuffer/usage" target="_blank" rel="noopener">MDN GPUBuffer.usage</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/createVertexArray" target="_blank" rel="noopener">MDN WebGL2RenderingContext.createVertexArray()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/drawElements" target="_blank" rel="noopener">MDN WebGLRenderingContext.drawElements()</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>第2章は「頂点を GPU に渡して描く」章。描画を速くする施策の多くはここに集まる。描く命令の回数を減らす、頂点データを小さくする、切り替えを減らす、の3つが軸になる。</p>
+<h3>同じマテリアルの部品をまとめて1つにする（ジオメトリーの結合）</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（描く命令の回数と、そのたびのブラウザの検証）</li><li><strong>WebGL2 では</strong>：同じシェーダー・同じ色の部品の頂点を1本のバッファにまとめ、<code>drawElements</code> 1回で描く。部品ごとの行列は、結合するときに頂点へ掛けておく</li><li><strong>WebGPU では</strong>：同じ。1本の頂点バッファと番号のバッファにまとめ、<code>drawIndexed</code> 1回で描く</li><li><strong>大量のモデルデータでの効きどころ</strong>：数万部品が数十〜数百回の描画に減る。部品数が多いほど効く</li><li><strong>注意</strong>：結合すると部品ごとに動かす・隠す・色を変えるのが難しくなる。頂点に部品番号を持たせ、第3章の「色の表」と組み合わせると両立できる</li></ul>
+<h3>頂点データを小さくする（量子化）</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（頂点を読むメモリの帯域）と、読み込み（ダウンロードと GPU への転送）</li><li><strong>WebGL2 では</strong>：<code>vertexAttribPointer(loc, 3, gl.SHORT, true, ...)</code> のように、正規化された <code>SHORT</code> / <code>BYTE</code> で渡す。位置は部品の境界箱の中で 16 ビットの整数にして、シェーダーで「復元の行列」を掛けて元の座標に戻す。法線は <code>BYTE</code>（8ビット）や <code>INT_2_10_10_10_REV</code> で足りる</li><li><strong>WebGPU では</strong>：頂点の形式（format）に <code>'snorm16x4'</code>、<code>'snorm8x4'</code>、<code>'unorm10-10-10-2'</code> などを指定する</li><li><strong>大量のモデルデータでの効きどころ</strong>：位置 12 バイト＋法線 12 バイト（float32）が、位置 8 バイト＋法線 4 バイトになり、頂点のデータが半分になる</li><li><strong>注意</strong>：WebGPU には 8・16 ビットの「3つ組」の形式が無い（<code>snorm16x3</code> は無い）。4つ組にして1つ余らせる</li></ul>
+<h3>大きなバッファ1本に詰めて、位置をずらして使う</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（バッファの切り替えと、バッファを作る回数）</li><li><strong>WebGPU では</strong>：1本の大きなバッファに多くの部品を詰め、<code>setVertexBuffer(slot, buffer, offset, size)</code> や <code>drawIndexed(indexCount, instanceCount, firstIndex, baseVertex)</code> で範囲を指定する。<code>baseVertex</code> があるので、番号を部品ごとに付け直さなくてよい</li><li><strong>WebGL2 では</strong>：<code>drawElements(mode, count, type, offset)</code> で番号の範囲は指定できる。ただし WebGL2 の標準には <code>baseVertex</code> が無いので、番号を詰めるときに足し込んでおくか、部品ごとに VAO（頂点の読み方）を分ける</li><li><strong>大量のモデルデータでの効きどころ</strong>：小さなバッファを数万本作ると、作る手間とメモリの無駄が大きい。数本の大きなバッファにまとめると管理も軽い</li><li><strong>注意</strong>：バッファ1本の大きさには上限がある（第1章の上限値）</li></ul>
+<h3>番号付きで描き、頂点の並びを整える</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（頂点シェーダーの実行回数）とメモリ</li><li><strong>WebGL2 では</strong>：<code>drawElements</code> で、同じ頂点を番号で使い回す。頂点が 65,535 個以内（番号 0〜65,534）なら番号を <code>UNSIGNED_SHORT</code>（2バイト）にする（WebGL2 では最大の番号 65,535 が常に区切りの番号として扱われるので、使えるのは 0〜65,534）</li><li><strong>WebGPU では</strong>：<code>setIndexBuffer(buffer, 'uint16')</code> と <code>drawIndexed</code>。同じく <code>'uint16'</code> で足りるならそちらにする</li><li><strong>大量のモデルデータでの効きどころ</strong>：GPU は直前に処理した頂点の結果を少し覚えていて、同じ番号が近くに出てくると計算を省ける。三角形の並びを整える（meshoptimizer などの道具で）と、この効きが良くなる</li><li><strong>注意</strong>：並びを整えるのは読み込み時やデータ変換時に1回だけ行う</li></ul>
+<h3>パイプラインは先に作って使い回す</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（シェーダーの組み立て待ちで画面が止まるのを防ぐ）</li><li><strong>WebGPU では</strong>：パイプラインは作るのが重いので、起動時や読み込み時に作り、毎フレーム作らない。物の種類（不透明・半透明・稜線・選択ハイライトなど）ごとに複数持ち、描くときに選ぶ。<code>createRenderPipelineAsync</code> を使うと、組み立てが終わるまで待たずに他の処理を進められる</li><li><strong>WebGL2 では</strong>：<code>linkProgram</code> の直後に <code>getProgramParameter(program, gl.LINK_STATUS)</code> を読むと、組み立てが終わるまで止まる。<code>KHR_parallel_shader_compile</code> 拡張があれば、<code>getProgramParameter(program, ext.COMPLETION_STATUS_KHR)</code> で「終わったか」を止まらずに確かめられる</li><li><strong>大量のモデルデータでの効きどころ</strong>：表示の種類が多い（断面・透過・ハイライト・稜線）ほどパイプラインも増える。最初に全部作っておけば、操作中に止まらない</li><li><strong>注意</strong>：組み合わせを全部作ると数が爆発する。実際に使う組み合わせだけを作り、作ったものはキーで引ける表に入れて使い回す</li></ul>
+<h3>切り替えの少ない順に並べて描く</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（設定の切り替えの回数）</li><li><strong>WebGPU では</strong>：描く物を「パイプライン → バインドグループ → 頂点バッファ」の順で並べ替え、同じものが続く間は <code>setPipeline</code> などを呼ばない</li><li><strong>WebGL2 では</strong>：「シェーダー（program）→ テクスチャ → VAO」の順で並べ、同じものが続く間は <code>useProgram</code> などを呼ばない</li><li><strong>大量のモデルデータでの効きどころ</strong>：数千回の描画でも、切り替えが数回で済むようになる。パイプラインの切り替えが一般に一番重いので、一番外側で並べる</li><li><strong>注意</strong>：半透明の物は正しく見せるために奥から描く必要があり、この並べ替えとはぶつかる。不透明と半透明を分けて、不透明側だけを切り替えの順で並べる</li></ul>
+<h3>稜線をまとめて描き、太い線は四角形で描く</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（稜線の描画回数）。太線を正しく出すための施策でもある</li><li><strong>WebGL2 では</strong>：<code>gl.lineWidth</code> は多くの環境で 1 しか効かない（<code>ALIASED_LINE_WIDTH_RANGE</code> が [1, 1] のことが多い）。稜線は全部品分を1本の線のバッファにまとめて <code>LINES</code> で1回で描く。太くしたいときは、線分ごとに細長い四角形（三角形2つ）を作って描く</li><li><strong>WebGPU では</strong>：<code>'line-list'</code> は常に 1 ピクセルで、太さを指定する手段が無い。太線は四角形にする。線分1本を1インスタンスにして、頂点シェーダーで画面上の幅に広げる書き方がよく使われる</li><li><strong>大量のモデルデータでの効きどころ</strong>：稜線は面より本数が多くなりがち。部品ごとに描くと描画の回数が倍になるので、まとめて1回にする</li><li><strong>注意</strong>：面と線が同じ深さで重なると線がちらつく。面の側を少し奥へずらす（WebGL2 は <code>gl.polygonOffset</code>、WebGPU は面のパイプラインの <code>depthBias</code>）。WebGPU では線や点のパイプラインに <code>depthBias</code> を付けられない（0 でなければならない）ので、ずらすのは面のほう</li></ul>
+<h3>複数の描画を1回の呼び出しにまとめる（WebGL2 の拡張）</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（JS からの呼び出し回数と、そのたびの検証）</li><li><strong>WebGL2 では</strong>：<code>WEBGL_multi_draw</code> 拡張の <code>multiDrawElementsWEBGL(mode, counts, countsOffset, type, offsets, offsetsOffset, drawcount)</code> で、範囲の違う描画を1回で出せる。シェーダーでは <code>gl_DrawID</code> で「何番目の描画か」が分かるので、部品ごとの行列や色を引ける（使うには頂点シェーダーに <code>#extension GL_ANGLE_multi_draw : require</code> を書く）</li><li><strong>WebGPU では</strong>：標準の機能には同じものが無い。代わりに、インスタンス描画（第5章）や、計算シェーダーで描く物を決めて <code>drawIndexedIndirect</code> で描く形（第10章）を使う</li><li><strong>大量のモデルデータでの効きどころ</strong>：結合しにくい（部品ごとに表示・非表示を切り替えたい）場合でも、呼び出しの回数を減らせる</li><li><strong>注意</strong>：拡張なので、使えない環境もある。<code>getExtension</code> の結果を確かめて、無ければ普通の <code>drawElements</code> に戻す</li></ul>
+<p><strong>この節の出典</strong></p>
+<ul><li><a href="https://registry.khronos.org/webgl/extensions/WEBGL_multi_draw/" target="_blank" rel="noopener">Khronos WEBGL_multi_draw</a></li><li><a href="https://registry.khronos.org/webgl/extensions/KHR_parallel_shader_compile/" target="_blank" rel="noopener">Khronos KHR_parallel_shader_compile</a></li><li><a href="https://registry.khronos.org/webgl/specs/latest/2.0/" target="_blank" rel="noopener">WebGL 2.0 仕様</a>（番号の最大値が常に区切りになる決まり）</li><li><a href="https://www.w3.org/TR/webgpu/" target="_blank" rel="noopener">WebGPU 仕様</a>（頂点の形式の一覧、線と点のパイプラインでは <code>depthBias</code> が 0）</li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=R2Y6vb3z_Hw" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/R2Y6vb3z_Hw/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=R2Y6vb3z_Hw" target="_blank" rel="noopener">WebGL 2: Vertex Array Objects</a><span class="vm">Andrew Adamson・11分・2022年</span><p>VAO が何を覚えているか、使う関数は5つだけ、という説明。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=ynC-EaL3bp8" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/ynC-EaL3bp8/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=ynC-EaL3bp8" target="_blank" rel="noopener">The Rendering Pipeline – WebGPU Triangle Tutorial 6</a><span class="vm">Carmen's Graphics Blog・9分・2023年</span><p><code>createRenderPipeline</code> に渡す項目（layout・vertex・fragment・primitive）を1つずつ説明する。</p></div></li><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=1p1Ba2wXOvw" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/1p1Ba2wXOvw/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=1p1Ba2wXOvw" target="_blank" rel="noopener">WebGPU (52): Create Different Objects using Different Pipelines</a><span class="vm">Dr. Xu・14分・2022年</span><p>立方体用と球用に、パイプラインとバインドグループを2組作り、1つのレンダーパスで順に描く。入口向けで、種類が増えたときの並べ方の話は無い。2022年の動画なので、シェーダーの書き方が今と違う所がありうる。</p></div></li></ul>
+</section>
+<nav class="bottom"><a href="../ch01/index.html">← 第1章</a>計画<a href="../ch03/index.html">第3章 →</a></nav>
+</div>
+</html>

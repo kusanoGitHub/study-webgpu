@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第8章 ピッキング — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><a href="../ch07/index.html">← 第7章</a>計画<a href="../ch09/index.html">第9章 →</a></nav>
+<h1>第8章 ピッキング — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch08/</code>（01_picking 〜 04_picking-final、<code>common/js/Picker.js</code>）と <code>src/webgpu/ch08/8_1/</code></p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>ピッキングは「物ごとに違う色（番号）で、見えない画面にもう一度描き、クリックした1ピクセルを読む」仕組み。<br>WebGL2 も WebGPU も考え方は同じ。違いは読み方で、WebGL2 の <code>readPixels</code> はその場で GPU を待つ。WebGPU は「コピーを頼む → 後で受け取る」の非同期になる。<br>もう1つの違いは描き先の選択肢。WebGPU なら、番号を色ではなく整数（<code>r32uint</code>）のまま描ける。さらに、画面用の色と番号を1回の描画で同時に描ける。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<ol><li>画面と同じ大きさのテクスチャと深度用のレンダーバッファを作り、フレームバッファにまとめる（<code>Picker.js</code> の <code>configure</code>）</li><li>物ごとに「ピッキング用の色」を決めておく（<code>ch08_04</code> の <code>objectLabelGenerator</code>）</li><li>毎フレーム、まずそのフレームバッファへ、光を当てずにピッキング用の色で全部描く（<code>uOffscreen = true</code>）</li><li>次に画面（フレームバッファ <code>null</code>）へ、普通に全部描く</li><li>クリックしたら <code>gl.readPixels</code> でその1ピクセルを読み、全部の物の色と比べて当たりを探す（<code>Picker.find</code>）</li><li>読む座標は左下が原点なので、<code>canvas.height - y</code> で上下を反転する（<code>Controls.js</code>）</li></ol>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="js"><code>// 番号を描く先（画面には出さない）
+const idTexture = device.createTexture({
+  size: [canvas.width, canvas.height],
+  format: 'r32uint',                                    // 色ではなく整数を1つ
+  usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
+});
+
+// クリックしたら：1ピクセルをバッファへコピー → 後で読む
+const readBuf = device.createBuffer({ size: 4, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+const enc = device.createCommandEncoder();
+enc.copyTextureToBuffer(
+  { texture: idTexture, origin: { x, y } },             // 左上が原点。上下反転は要らない
+  { buffer: readBuf, bytesPerRow: 256 },                // 256 の倍数
+  [1, 1],
+);
+device.queue.submit([enc.finish()]);
+await readBuf.mapAsync(GPUMapMode.READ);                // ここで待つのは JS だけ。描画は止まらない
+const id = new Uint32Array(readBuf.getMappedRange())[0];
+readBuf.unmap();</code></pre>
+<pre data-lang="wgsl"><code>// 色と番号を1回で描く（複数の描き先）
+struct Out {
+  @location(0) color: vec4f,
+  @location(1) id: u32,
+};
+@fragment fn fs(in: VSOut) -&gt; Out {
+  var o: Out;
+  o.color = shade(in);
+  o.id = in.objectId;                                   // 頂点シェーダーから @interpolate(flat) で渡す
+  return o;
+}</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td><code>createFramebuffer</code> ＋ <code>framebufferTexture2D</code></td><td>描画パスの <code>colorAttachments</code> にテクスチャのビューを渡す</td><td>「フレームバッファ」という入れ物が無い。パスを始めるときに描き先を全部渡す</td></tr><tr><td><code>createRenderbuffer</code>（深度）</td><td><code>depthStencilAttachment</code> に深度テクスチャ</td><td></td></tr><tr><td><code>gl.bindFramebuffer(..., null)</code> で画面に戻す</td><td>画面用のパスを別に始める（<code>getCurrentTexture()</code>）</td><td></td></tr><tr><td>ピッキング用の色（RGBA 8bit）</td><td><code>r32uint</code> に番号をそのまま</td><td>色の丸めで1ずれる問題が無くなる</td></tr><tr><td><code>gl.readPixels</code>（その場で待つ）</td><td><code>copyTextureToBuffer</code> ＋ <code>mapAsync</code>（後で届く）</td><td></td></tr><tr><td>原点は左下（<code>height - y</code>）</td><td>原点は左上</td><td></td></tr><tr><td><code>gl.drawBuffers([...])</code> で複数の描き先</td><td><code>colorAttachments</code> を複数並べ、パイプラインの <code>targets</code> も同じ数にする</td><td></td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) 「待つ読み出し」が無い</strong><br><code>gl.readPixels</code> は、それまでに積んだ描画が GPU で終わるまで JS を止める。WebGPU にはこれに当たる関数がそもそも無い。CPU から GPU の中身を読むには、必ず「読み取り用のバッファへコピーする命令を送る → <code>mapAsync</code> の Promise を待つ」になる。止まらない代わりに、クリックから結果まで少し遅れて届く。</p>
+<p><strong>(2) 描き先は「入れ物」ではなく「パスごとの指定」</strong><br>WebGL2 はフレームバッファという入れ物を作り、<code>bindFramebuffer</code> で切り替える。WebGPU は、描画パスを始めるときに描き先のテクスチャを全部渡す。どの形式に描くかはパイプラインの <code>targets</code> にも書くので、パイプラインと描き先の形式が合っていないと、パイプラインを使う所でエラーになる。</p>
+<p><strong>(3) 番号を整数のまま描ける</strong><br>WebGL2 の本のやり方は「番号を色に変えて描き、読んだ色から番号に戻す」。8bit に丸められるので、比べるときに「差が1以内なら同じ」とする必要がある。WebGPU では出力を <code>u32</code> にして <code>r32uint</code> に描けば、読んだ値がそのまま番号になる。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<ul><li><strong>全部を2回描かない</strong>：本のやり方は毎フレーム、ピッキング用と画面用で全部を2回描く。描画の命令も2倍になる。WebGPU なら、描き先を2つ並べて1回の描画で色と番号を同時に描ける。または、クリックしたときだけ番号を描く。</li><li><strong>番号から物を引くのは配列の添え字で</strong>：本の <code>Picker.find</code> は、読んだ色を全部の物と比べている。物が10万個なら、クリックのたびに10万回比べることになる。番号を配列の添え字にすれば1回で引ける。</li><li><strong>読み出しは小さく、使い回す</strong>：コピーするのは1ピクセル（4バイト）だけでよい。読み取り用のバッファは毎回作らず、1つを使い回す。<code>mapAsync</code> 中のバッファにはコピーできないので、連打に備えるなら2〜3個を順に使う。</li><li><strong>深度も同じ考え方</strong>：「クリックした場所の3D 座標」が欲しいときは、深度テクスチャの1ピクセルを同じ手順で読む。</li></ul>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>テクスチャへ描く</strong>：<code>usage</code> に <code>RENDER_ATTACHMENT</code> を付けたテクスチャを、描画パスの描き先にする。後で読むなら <code>COPY_SRC</code>、シェーダーで使うなら <code>TEXTURE_BINDING</code> も付ける。用途は作るときに全部宣言する。</li><li><strong><code>r32uint</code> の描き先</strong>：整数のテクスチャ。フラグメントシェーダーの出力も <code>u32</code> にする。整数のテクスチャは、混ぜ合わせ（ブレンド）も MSAA の解決（resolve）もできない。</li><li><strong><code>copyTextureToBuffer</code> と <code>mapAsync</code></strong>：テクスチャ → バッファのコピーでは、<code>bytesPerRow</code>（1行のバイト数）を 256 の倍数にする決まりがある。2行以上をコピーするときは必ず指定する。1行だけ（1ピクセルなど）なら省いてもよく、書くなら <code>bytesPerRow: 256</code> のように 256 の倍数にする。読み取り用のバッファは <code>COPY_DST | MAP_READ</code>。</li><li><strong>複数の描き先（MRT）</strong>：<code>colorAttachments</code> を並べ、フラグメントシェーダーは <code>@location(0)</code>、<code>@location(1)</code> … に出す。並べられる数には上限があり、既定は 8（<code>maxColorAttachments</code>）。</li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong>キャンバスの大きさとクリック座標の単位を合わせる</strong>：<code>canvas.width</code> を CSS のピクセルで決めたなら、クリック座標に <code>devicePixelRatio</code> を掛けてはいけない。逆に <code>canvas.width = clientWidth * devicePixelRatio</code> にしたなら掛ける。ずれると別の物が当たる。テクスチャの外を指すと、コピーの命令がエラーになる。</li><li><strong>クリック座標はキャンバスの左上から測る</strong>：<code>event.clientX</code> はページの左上から。<code>event.offsetX</code> か <code>getBoundingClientRect()</code> でキャンバス基準に直す。</li><li><strong>番号 0 は「何も無い」にする</strong>：背景は 0 で塗り、物の番号は 1 から振る。</li><li><strong>番号を頂点から渡すときは <code>@interpolate(flat)</code></strong>：整数は補間できないので、<code>flat</code> を付けないとエラーになる。</li><li><strong><code>mapAsync</code> の間はバッファに触れない</strong>：<code>unmap()</code> するまで、そのバッファをコピー先にできない。</li><li><strong>リサイズしたら描き先も作り直す</strong>：番号のテクスチャと深度テクスチャは、キャンバスと同じ大きさで作り直す。古いものは <code>destroy()</code> する。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<ul><li>WebGPU 版は <code>src/webgpu/ch08/8_1/</code> の1つだけ。WebGL2 版の <code>ch08_02</code>〜<code>04</code>（初期版・Picker なし・完成版）に当たるものは書いていない。</li><li><code>ch08_01_picking.html</code> の <code>pickingEvent</code>：クリックのたびに <code>setupPicker()</code> がピッキング用のテクスチャ（<code>colorTexture</code>）を <code>createTexture</code> し直していて、<code>destroy()</code> していない。読み取り用の <code>pickerBuffer</code> も毎回作っている。どちらも1回作って使い回すべき。</li><li>同じ所：座標を <code>event.clientX * devicePixelRatio</code> にしているが、<code>autoResizeCanvas</code> は <code>canvas.width = window.innerWidth</code>（CSS のピクセル）。高精細の画面（<code>devicePixelRatio</code> が 2）では座標が2倍になり、別の場所を読む。</li><li>同じ所：当たりの判定が <code>objects.filter(...)</code> で、全部の物の <code>diffuse</code> の色と比べている。同じ色の物が2つあると区別できない。物が増えるほど遅い。番号を <code>r32uint</code> に描き、添え字で引く形に直したい。</li><li>描き先が <code>rgba8unorm</code> で、ピッキングかどうかは uniform の <code>offScreen</code> で分けている。ピッキング用は光の計算が要らないので、フラグメントシェーダーを別の入口（または <code>override</code> 定数）にしたパイプラインにすると、シェーダーの中の分かれ道が減る。</li><li><code>updateUniforms</code>：毎フレーム、物ごとに <code>createBindGroup</code> している。バッファは同じものを使い続けているので、バインドグループは最初に1回作れば足りる（第9章で詳しく）。</li><li>良い点：パイプラインのレイアウトを <code>createBindGroupLayout</code> で明示し、3つのパイプライン（三角形・線・ピッキング）で共有している。だから同じバインドグループをどのパイプラインでも使える。<code>layout: 'auto'</code> だとこれができない。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/render-to-texture" target="_blank" rel="noopener">wno.jp/webgpu テクスチャへ描く</a></li><li><a href="https://wno.jp/webgpu/map-async" target="_blank" rel="noopener">wno.jp/webgpu mapAsync</a></li><li><a href="https://wno.jp/webgpu/multiple-render-targets" target="_blank" rel="noopener">wno.jp/webgpu 複数の描き先</a></li><li><a href="https://wno.jp/webgpu/interstage-interpolate" target="_blank" rel="noopener">wno.jp/webgpu @interpolate</a></li><li>wno.jp/webgpu 番号を描くピッキング（記事予定）</li><li>wno.jp/webgl フレームバッファと readPixels（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/#dom-gpucommandencoder-copytexturetobuffer" target="_blank" rel="noopener">WebGPU 仕様 copyTextureToBuffer</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUCommandEncoder/copyTextureToBuffer" target="_blank" rel="noopener">MDN GPUCommandEncoder.copyTextureToBuffer()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUBuffer/mapAsync" target="_blank" rel="noopener">MDN GPUBuffer.mapAsync()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUCommandEncoder/beginRenderPass" target="_blank" rel="noopener">MDN GPUCommandEncoder.beginRenderPass()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/readPixels" target="_blank" rel="noopener">MDN WebGLRenderingContext.readPixels()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/drawBuffers" target="_blank" rel="noopener">MDN WebGL2RenderingContext.drawBuffers()</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>ピッキングと選択ハイライトは、操作した瞬間に重くなりやすい所。大量のモデルデータでは「選ぶ」「選んだ物を目立たせる」がひっきりなしに起きるので、描画を止めない作りが要る。</p>
+<h3>GPU ピッキングと CPU のレイ判定を使い分ける</h3>
+<ul><li><strong>何が速くなるか</strong>：選ぶときの待ち時間。GPU ピッキングは判定の手間が部品数に左右されにくい（ただし ID を描くパスは普段の描画と同じく部品数に応じて重くなる）。CPU のレイ判定は GPU との受け渡しが無い</li><li><strong>WebGL2 では</strong>：部品の ID を色として別のテクスチャに描き、クリック位置の1ピクセルを読む。CPU 側はレイと、部品を入れ子の箱にまとめたツリー（BVH）で判定する</li><li><strong>WebGPU では</strong>：ID を <code>r32uint</code> のテクスチャに描き、1ピクセルを読む。CPU 側は WebGL2 と同じ</li><li><strong>大量のモデルデータでの効きどころ</strong>：見えている物を正確に選ぶなら GPU（重なりを深度テストが解く）。マウスを動かすたびの「乗っている物の強調」のように回数が多いなら、BVH を作っておいて CPU で判定すると、GPU を待たずに済む</li><li><strong>注意</strong>：BVH は作るのに時間とメモリが要るので、読み込み時に Web Worker で作っておく</li></ul>
+<h3>読み出しで描画を止めない</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU と GPU の待ち合い。読み出しの結果を待つ間も描画が進む</li><li><strong>WebGL2 では</strong>：<code>gl.readPixels</code> をそのまま呼ぶと、GPU が描き終えるまで止まる。止めないには、<code>PIXEL_PACK_BUFFER</code> に読み、<code>gl.fenceSync</code> で目印を置き、後のフレームで <code>gl.clientWaitSync</code>（待ち時間 0）を確かめてから <code>gl.getBufferSubData</code> で取り出す。目印は、ブラウザに制御を返すまで（同じ処理の中では）済んだ状態にならない</li><li><strong>WebGPU では</strong>：<code>copyTextureToBuffer</code> で読み出し用のバッファに写し、<code>buffer.mapAsync()</code> の Promise で受け取る。初めから非同期</li><li><strong>大量のモデルデータでの効きどころ</strong>：クリックのたびに1フレーム分カクッと止まるのを防げる</li><li><strong>注意</strong>：結果は1〜数フレーム遅れて届く。その間に部品が動いたり消えたりしても困らない作りにする</li></ul>
+<h3>必要なときに、必要な範囲だけ描く</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側のピクセルの計算。ID を描くのが、クリック位置の周りだけになる</li><li><strong>WebGL2 では</strong>：クリックしたときだけ ID のパスを描き、<code>gl.enable(gl.SCISSOR_TEST)</code> と <code>gl.scissor</code> でクリック位置の数ピクセルに絞る。または <code>gl.drawBuffers</code> で色と ID を同時に描く</li><li><strong>WebGPU では</strong>：ID のパスで <code>pass.setScissorRect(x, y, 1, 1)</code> のように絞る。または描き先を2つ（色と ID）にして、毎フレームの描画で同時に描く（複数の描き先）</li><li><strong>大量のモデルデータでの効きどころ</strong>：ID のパスは全部品の頂点を通すので、毎フレーム別のパスで描くと頂点の処理が2倍になる。クリック時だけ絞って描くか、本番の描画に相乗りさせる</li><li><strong>注意</strong>：複数の描き先にすると、毎フレーム ID の分だけ書き込む量が増える。どちらが軽いかは計測して決める</li></ul>
+<h3>選択ハイライトは「全部描き直し」にしない</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（データの作り直しや送り直しが減る）と GPU 側</li><li><strong>WebGL2 では</strong>：マテリアルの表（uniform の配列か小さなテクスチャ）の1項目だけを書き換える。輪郭線はステンシルに選んだ物を描き、少し太らせて描いたものを、ステンシルの外側にだけ塗る</li><li><strong>WebGPU では</strong>：storage バッファのマテリアルの表のうち、選んだ部品の1項目を <code>writeBuffer</code> で書き換える。輪郭線は、選んだ物だけを別のパスで描くか、ステンシルで描く</li><li><strong>大量のモデルデータでの効きどころ</strong>：選択のたびに頂点の色を全部書き直したり、結合したジオメトリを組み直したりすると、部品が多いほど遅くなる。表の1項目なら部品数に関係なく一瞬で済む</li><li><strong>注意</strong>：輪郭線のパスは、選んだ物の数だけ描く量が増える。大量に選んだときは、色だけで表すなどの切り替えを用意する</li></ul>
+<p><strong>この節の出典</strong></p>
+<ul><li><a href="https://registry.khronos.org/webgl/specs/latest/2.0/" target="_blank" rel="noopener">WebGL 2.0 仕様（fenceSync・クエリの結果が届く時期）</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/fenceSync" target="_blank" rel="noopener">MDN WebGL2RenderingContext.fenceSync()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/getBufferSubData" target="_blank" rel="noopener">MDN WebGL2RenderingContext.getBufferSubData()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUBuffer/mapAsync" target="_blank" rel="noopener">MDN GPUBuffer.mapAsync()</a></li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。WebGPU でピッキングを扱う動画は見つからなかった。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=9uG0W7659lA" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/9uG0W7659lA/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=9uG0W7659lA" target="_blank" rel="noopener">WebGL 2: Object Picking（framebuffer object technique 2）</a><span class="vm">Andrew Adamson・19分・2024年</span><p>物の番号を整数のテクスチャに描いて <code>readPixels</code> で読む。さらに PBO と <code>fenceSync</code> で、画面を止めずに結果を受け取る所まで実装する。10 節の「止まらない読み出し」と重なる。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul><li>見つからなかった</li></ul>
+</section>
+<nav class="bottom"><a href="../ch07/index.html">← 第7章</a>計画<a href="../ch09/index.html">第9章 →</a></nav>
+</div>
+</html>

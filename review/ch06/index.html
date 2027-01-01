@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第6章 色・深度テスト・アルファブレンド — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><a href="../ch05/index.html">← 第5章</a>計画<a href="../ch07/index.html">第7章 →</a></nav>
+<h1>第6章 色・深度テスト・アルファブレンド — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch06/</code>（01_cube 〜 12_transparency-final）と <code>src/webgpu/ch06/6_1</code> 〜 <code>6_11</code></p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>WebGL2 では、ブレンド・深度テスト・面の裏表の捨て方（カリング）を <code>gl.enable</code> や <code>gl.blendFunc</code> でその場で切り替える。<br>WebGPU では、これらはパイプラインを作るときに決めて、あとから変えられない。だから「不透明な物用」「半透明な物用」「両面を描く物用」と、描き方の種類ごとにパイプラインを作っておき、描くときに選ぶ。<br>この章が、パイプラインを複数持つ設計を学ぶ中心になる。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<ol><li>色を頂点ごと・物ごと（uniform）に持つ。アルファ（不透明度）も色の4つ目として扱う</li><li>光を配列で持つ：<code>uniform vec3 uLightPosition[numLights]</code> を <code>gl.uniform3fv</code> に数値を並べて渡す。スポットライトは向きと「どこまで照らすか（cutoff）」で作る</li><li>深度テスト：<code>gl.enable(gl.DEPTH_TEST)</code>、<code>gl.depthFunc(gl.LESS)</code> または <code>LEQUAL</code></li><li>ブレンド：<code>gl.enable(gl.BLEND)</code>、<code>gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)</code>、<code>gl.blendEquation</code>、定数色は <code>gl.blendColor</code></li><li>カリング：<code>gl.enable(gl.CULL_FACE)</code>、<code>gl.cullFace(gl.BACK / gl.FRONT)</code>。<code>ch06_10</code> は、半透明の立方体を「裏面だけ描く → 表面だけ描く」の2回に分けて、正しく透けて見せている</li><li>半透明の物は、不透明な物を描いたあとに、奥から手前の順で描く（<code>ch06_12</code> は描く順番を入れ替える操作がある）</li></ol>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="js"><code>// 描き方の種類ごとにパイプラインを作っておく（共通部分は使い回す）
+const base = { layout: pipelineLayout, vertex: { module, entryPoint: 'vertexMain', buffers: [vertexLayout] } };
+
+const opaquePipeline = device.createRenderPipeline({
+  ...base,
+  fragment: { module, entryPoint: 'fragmentMain', targets: [{ format }] },
+  primitive: { topology: 'triangle-list', cullMode: 'back' },
+  depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+});
+
+const transparentPipeline = device.createRenderPipeline({
+  ...base,
+  fragment: { module, entryPoint: 'fragmentMain', targets: [{
+    format,
+    blend: {
+      color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+      alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+    },
+  }] },
+  primitive: { topology: 'triangle-list', cullMode: 'none' },
+  depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' },  // 深度は比べるが書かない
+});
+
+// 描くとき：不透明をまとめて → 半透明を奥から順に
+pass.setPipeline(opaquePipeline);       for (const o of opaque) draw(o);
+pass.setPipeline(transparentPipeline);  for (const o of sortedBackToFront) draw(o);</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td><code>gl.enable(gl.DEPTH_TEST)</code> ＋ <code>gl.depthFunc</code></td><td><code>depthStencil.depthCompare</code></td><td>パイプラインに入る</td></tr><tr><td><code>gl.depthMask(false)</code></td><td><code>depthStencil.depthWriteEnabled: false</code></td><td>同上</td></tr><tr><td><code>gl.disable(gl.DEPTH_TEST)</code></td><td><code>depthCompare: 'always'</code> ＋ <code>depthWriteEnabled: false</code></td><td>GL は深度テストを切ると深度も書かない。WebGPU では両方指定する</td></tr><tr><td><code>gl.enable(gl.BLEND)</code> ＋ <code>gl.blendFunc</code> ＋ <code>gl.blendEquation</code></td><td><code>targets[].blend</code> の <code>srcFactor</code>・<code>dstFactor</code>・<code>operation</code></td><td>色とアルファを別々に指定する</td></tr><tr><td><code>gl.blendColor</code></td><td><code>pass.setBlendConstant</code></td><td>数少ない「パス中に変えられる設定」</td></tr><tr><td><code>gl.enable(gl.CULL_FACE)</code> ＋ <code>gl.cullFace</code></td><td><code>primitive.cullMode: 'back' / 'front' / 'none'</code></td><td>パイプラインに入る</td></tr><tr><td><code>gl.frontFace(gl.CCW)</code></td><td><code>primitive.frontFace: 'ccw' / 'cw'</code></td><td>同上</td></tr><tr><td><code>uniform vec3 uLightPosition[4]</code> ＋ <code>gl.uniform3fv</code></td><td>WGSL の <code>array&lt;vec4f, 4&gt;</code> を uniform バッファに詰める</td><td>並びの詰め方を自分で合わせる</td></tr><tr><td><code>out vec3 vLightRay[4]</code>（頂点→フラグメントへ配列で渡す）</td><td>配列は渡せない。<code>@location(1)</code>〜<code>(4)</code> に分ける</td><td>下の「つまずき」参照</td></tr><tr><td>ステンシル：<code>gl.stencilFunc</code>・<code>gl.stencilOp</code></td><td><code>depthStencil.stencilFront/stencilBack</code> ＋ <code>pass.setStencilReference</code></td><td>比べ方はパイプライン、参照値はパス中に変えられる</td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) 描き方の設定が「状態」から「パイプラインの中身」へ</strong><br>WebGL2 では、描く直前に <code>gl.enable(gl.BLEND)</code> などを切り替える。ブラウザとドライバは、描画命令のたびに「今の設定の組み合わせで描けるか」を確かめ、必要ならシェーダーの裏の準備をやり直すこともある。<br>WebGPU は、ブレンド・深度・カリング・図形の種類・描き先の形式を、シェーダーと一緒にパイプラインに固める。確かめるのは作るときの1回だけで、描くときは「どのパイプラインを使うか」を選ぶだけになる。<br>変えられるのは、ビューポート・シザー・ブレンド定数・ステンシル参照値だけ（パス中に <code>set…</code> で変える）。</p>
+<p><strong>(2) 物の種類ごとに複数のパイプラインを持つ設計になる</strong><br>パイプラインの中身を変えられない以上、描き方の組み合わせごとに1本ずつ作る。</p>
+<div class="scroll"><table><thead><tr><th>物の種類</th><th>違うところ</th></tr></thead><tbody><tr><td>不透明</td><td>ブレンドなし、深度を書く、裏面を捨てる</td></tr><tr><td>半透明</td><td>ブレンドあり、深度は比べるが書かない</td></tr><tr><td>両面（薄い板・断面）</td><td><code>cullMode: 'none'</code></td></tr><tr><td>線（ワイヤーフレーム・稜線）</td><td><code>topology: 'line-list'</code></td></tr><tr><td>選択中の強調</td><td>ステンシルを使う</td></tr></tbody></table></div>
+<p>組み合わせが増えすぎないよう、「パイプラインを作る鍵（シェーダーの種類＋ブレンド＋カリング＋…）」で一度作ったものを使い回す（キャッシュ）。作るのは重いので、<code>createRenderPipelineAsync</code> で前もって作っておくと、初めて使う瞬間のカクつきを避けられる。</p>
+<p><strong>(3) 光の配列は「自分で詰める」</strong><br>WebGL2 の <code>gl.uniform3fv(loc, 数値の並び)</code> は、ドライバが中で並びを合わせてくれる。WebGPU の uniform バッファはバイトの並びそのものなので、WGSL の並びの決まり（<code>vec3f</code> は16バイト境界に揃う、uniform の配列は要素の間隔が16バイトの倍数。ただし WGSL の言語機能 <code>uniform_buffer_standard_layout</code> が使える環境では、この配列の制限は外れる）に JS 側で合わせて詰める。WebGL2 の uniform ブロック（std140）に近い考え方。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<ul><li><strong>並べ替えは2種類ある</strong>：<ul><li>不透明な物は「パイプライン → バインドグループ → バッファ」の順に並べ替えて、切り替えの回数を減らす。これは CPU 側の速さのため。手前から奥へ並べると、奥の物が深度テストで早めに捨てられ、GPU の塗る量も減る。</li><li>半透明な物を奥から手前に並べるのは、正しく透けて見せるため。速さのためではない。この順番はパイプラインごとにまとめられないので、半透明の物が多いほど切り替えが増える。</li></ul></li><li><strong>パイプラインの数とシェーダーの分岐</strong>：パイプラインを細かく分けるほど、1本ごとのシェーダーは単純になるが、切り替えと作る手間が増える。逆に、なんでも入りのシェーダー（uber shader）1本に uniform の目印で分岐させると、パイプラインは減るが、シェーダーの中の分岐が増える。下の <code>override</code> は、その中間の手段。</li><li><strong>光の数</strong>：uniform バッファは既定で1つ64KiB までで、固定の長さの配列しか置けない。光が数百個になるなら、storage バッファに <code>array&lt;Light&gt;</code>（長さを決めない配列）として置き、<code>arrayLength()</code> で数を知る。</li><li><strong>10万個の物で</strong>：描き方の種類が5つなら、パイプラインは5本程度。物は種類ごとにまとめてインスタンス描画（第5章）すれば、1フレームの切り替えは数回で済む。物ごとにブレンドや両面の設定がばらばらだと、それだけ描画命令が分かれる。</li></ul>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>ブレンド・深度・カリングを持つパイプライン</strong>：上の通り。</li><li><strong>パイプラインの作り分けとキャッシュ</strong>：設定の組み合わせを文字列などの鍵にして、<code>Map</code> で使い回す。</li><li><strong><code>override</code> 定数</strong>：WGSL で <code>override useTexture: bool = false;</code> と書き、パイプラインを作るときに <code>fragment: { constants: { useTexture: 1 } }</code> で値を決める。uniform の目印と違い、作るときに値が決まるので、使わない分岐を取り除いたシェーダーにできる。「テクスチャあり／なし」「光の計算の種類」など、物の種類で決まる違いに向く。毎フレーム変わる切り替えには向かない（変えるにはパイプラインを作り直す）。</li><li><strong>ステンシル</strong>：深度テクスチャを <code>depth24plus-stencil8</code> で作り、パイプラインの <code>stencilFront</code>/<code>stencilBack</code> に比べ方と書き方を入れ、参照値は <code>pass.setStencilReference</code> で渡す。選んだ部品の輪郭線を描く、断面を塗る、などに使う。</li><li><strong>ブレンド定数</strong>：<code>pass.setBlendConstant([r, g, b, a])</code>。<code>srcFactor: 'constant'</code> などで使う。</li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong><code>layout: 'auto'</code> のバインドグループは、そのパイプライン専用</strong>：パイプラインを <code>layout: 'auto'</code> で作ると、そのパイプラインから取ったレイアウトで作ったバインドグループは、別のパイプラインでは使えない。不透明用と半透明用で同じバインドグループを使い回すなら、<code>createBindGroupLayout</code> と <code>createPipelineLayout</code> で同じレイアウトを明示して、両方のパイプラインに渡す。</li><li><strong>頂点からフラグメントへ配列を渡せない</strong>：WGSL の段の間で受け渡す値は、数値か数値のベクトルだけ。GLSL の <code>out vec3 vLightRay[4]</code> は、<code>@location(1)</code>〜<code>@location(4)</code> に分けて書くことになる。受け渡せる数にも上限（既定で16個）がある。光が多いなら、頂点の位置だけを渡し、光の向きはフラグメントシェーダーで計算する。</li><li><strong>半透明の物に深度を書かせない</strong>：半透明のパイプラインで <code>depthWriteEnabled: true</code> のままだと、手前の半透明な物が奥の半透明な物を深度テストで消してしまう。比べるが書かない（<code>false</code>）にする。</li><li><strong>両面の半透明は2回描く</strong>：<code>cullMode: 'none'</code> で1回描くと、裏面と表面の重なり順は三角形の並び順まかせになり、透け方が崩れる。<code>cullMode: 'front'</code>（裏面だけ）のパイプラインで描いてから、<code>cullMode: 'back'</code>（表面だけ）のパイプラインで描く。</li><li><strong>アルファの合成式</strong>：色は <code>src-alpha / one-minus-src-alpha</code> でよいが、アルファも同じ式にすると、描き先のアルファが薄くなっていく。キャンバスが <code>alphaMode: 'premultiplied'</code> のとき、ページの背景が透けて見える原因になる。アルファは <code>one / one-minus-src-alpha</code> が無難。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<ul><li><strong>6_10 は両面の描き方が WebGL2 版と違う</strong>：<code>src/webgl2/ch06/ch06_10_culling.html</code> は、裏面（<code>cullFace(gl.FRONT)</code>）→表面（<code>cullFace(gl.BACK)</code>）の2回に分けて描いている。<code>src/webgpu/ch06/6_10/ch06_10_culling.html</code> は、両方表示のとき <code>cullMode: 'none'</code> のパイプライン1本で1回描いているので、半透明の重なり順が崩れうる。<code>cullMode: 'front'</code> と <code>'back'</code> の2本を作り、同じ物を2回描くのが正しい置き換え。「物の描き方ごとにパイプラインを分ける」のよい練習になる。</li><li><strong>6_10 の <code>cullMode()</code> が <code>alpha</code> を書き換えている</strong>：パイプラインの設定を返す関数の中で、透明度の変数を変えている。設定を決める処理と、値を変える処理を分ける。</li><li><strong>使っていないインスタンス数</strong>：<code>6_1</code> と <code>6_10</code> の html は <code>pass.drawIndexed(indexLength, objects.length)</code> で、物を物の数だけ重ねて描いている（第5章の見直しと同じ）。</li><li><strong>6_9 は UI を触るたびに作り直す</strong>：<code>setupShadersAndPipeline()</code> が、WGSL ファイルを <code>fetch</code> し直し、シェーダーとパイプライン2本を作り直している。ブレンドの組み合わせは選択肢が決まっているので、作ったパイプラインを鍵で使い回すか、少なくともシェーダーは初めの1回だけ作る。</li><li><strong>6_11 の半透明が深度を書いている</strong>：<code>src/webgpu/ch06/6_11/ch06_11_transparency-final.html</code> は、三角形を描くパイプラインが1本だけで <code>depthWriteEnabled: true</code>、<code>cullMode: 'none'</code>。不透明用（ブレンドなし・深度を書く）と半透明用（ブレンドあり・深度を書かない）の2本に分けると、描く順番に頼る部分が減る。</li><li><strong>6_5 の光の配列</strong>：段の間の値を <code>lightRay0</code>〜<code>lightRay3</code> に分け、フラグメントシェーダーで <code>if (i == 0) … else if …</code> と選んでいる。光の数を変えると、両方のシェーダーを書き直すことになる。頂点の位置を渡し、光の位置は uniform の配列から読んで、フラグメントシェーダーで向きを計算する形にすると、ループだけで済む。</li><li><strong>欠番</strong>：WebGL2 版は12ファイル（<code>ch06_11_transparency-initial</code> と <code>ch06_12_transparency-final</code>）だが、WebGPU 版は 6_11（final に当たる）までで、transparency-initial に当たるものが無い。</li><li><strong>uniform の目印が <code>f32</code></strong>：<code>wireframe</code> などを <code>f32</code> にして <code>== 1.0</code> で比べている。物の種類で決まる目印なら <code>override</code> にすると、使わない分岐を取り除ける。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/blending" target="_blank" rel="noopener">wno.jp/webgpu blend</a></li><li><a href="https://wno.jp/webgpu/cull-mode" target="_blank" rel="noopener">wno.jp/webgpu cullMode</a></li><li><a href="https://wno.jp/webgpu/front-facing" target="_blank" rel="noopener">wno.jp/webgpu front_facing</a></li><li><a href="https://wno.jp/webgpu/depth-test" target="_blank" rel="noopener">wno.jp/webgpu depthStencil</a></li><li><a href="https://wno.jp/webgpu/override-constants" target="_blank" rel="noopener">wno.jp/webgpu override</a></li><li><a href="https://wno.jp/webgpu/stencil" target="_blank" rel="noopener">wno.jp/webgpu ステンシル</a></li><li><a href="https://wno.jp/webgpu/uniform-buffer" target="_blank" rel="noopener">wno.jp/webgpu uniform のバッファ</a></li><li>wno.jp/webgl ブレンド・深度・カリングの状態の切り替え（記事予定）</li><li>wno.jp/webgl uniform の配列と uniform ブロック（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/" target="_blank" rel="noopener">WebGPU 仕様</a></li><li><a href="https://www.w3.org/TR/WGSL/" target="_blank" rel="noopener">WGSL 仕様</a>（メモリの並び：Memory Layout）</li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createRenderPipeline" target="_blank" rel="noopener">MDN GPUDevice.createRenderPipeline()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createRenderPipelineAsync" target="_blank" rel="noopener">MDN GPUDevice.createRenderPipelineAsync()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPipeline/getBindGroupLayout" target="_blank" rel="noopener">MDN GPURenderPipeline.getBindGroupLayout()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/setBlendConstant" target="_blank" rel="noopener">MDN GPURenderPassEncoder.setBlendConstant()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/setStencilReference" target="_blank" rel="noopener">MDN GPURenderPassEncoder.setStencilReference()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/blendFunc" target="_blank" rel="noopener">MDN WebGLRenderingContext.blendFunc()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/cullFace" target="_blank" rel="noopener">MDN WebGLRenderingContext.cullFace()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/depthFunc" target="_blank" rel="noopener">MDN WebGLRenderingContext.depthFunc()</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>この章で扱った「色・深度・ブレンド・裏面」は、WebGPU ではすべてパイプラインに焼き込まれる。だから、どの組み合わせを何本持つかが、そのまま切り替えの回数と速さに効く。前提は大量のモデルデータ（部品が数万〜数十万、色の違いが主、稜線・断面・選択ハイライトあり）。</p>
+<h3>状態の組み合わせを少数に絞る</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側。パイプライン（WebGL2 では状態とプログラム）を切り替える回数が減る</li><li><strong>WebGL2 では</strong>：<code>gl.useProgram</code>・<code>gl.enable(gl.BLEND)</code>・<code>gl.cullFace</code> などの呼び出しを、同じ組み合わせの物を続けて描いて減らす</li><li><strong>WebGPU では</strong>：「不透明」「半透明」「両面」「線（稜線）」程度のパイプラインだけを用意し、この順に <code>setPipeline</code> してから、その種類の物をまとめて描く</li><li><strong>大量のモデルデータでの効きどころ</strong>：部品ごとの違いを、色などの「値」の違いに寄せられれば、数十万の部品が数本のパイプラインに収まる</li><li><strong>注意</strong>：マテリアルごとにパイプラインを作ると、数がすぐ増える。違いは値（uniform や storage）で持たせる</li></ul>
+<h3>不透明 → 半透明の順で描き、半透明は深度を書かない</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側。不透明を先に描いて深度を埋めると、後ろに隠れた半透明は深度テストで捨てられる</li><li><strong>WebGL2 では</strong>：不透明を描いたあと <code>gl.depthMask(false)</code> にして、<code>gl.BLEND</code> を有効にして半透明を描く</li><li><strong>WebGPU では</strong>：半透明用のパイプラインを <code>depthWriteEnabled: false</code>、<code>blend</code> 付きで作り、不透明のパイプラインの後に描く</li><li><strong>大量のモデルデータでの効きどころ</strong>：半透明の外装の奥に部品が詰まっている形で効く</li><li><strong>注意</strong>：半透明を奥から順に並べ替えるのは、見た目を正しくするためで、速さのためではない。並べ替えを避けたいなら、重ね順に左右されない半透明（weighted blended OIT）がある。浮動小数のテクスチャに描くので、WebGL2 では <code>EXT_color_buffer_float</code> が要る</li></ul>
+<h3>閉じた立体は裏面を省く</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側。見えない裏向きの三角形が、ピクセルの計算に進む前に捨てられる</li><li><strong>WebGL2 では</strong>：<code>gl.enable(gl.CULL_FACE)</code> と <code>gl.cullFace(gl.BACK)</code></li><li><strong>WebGPU では</strong>：パイプラインの <code>primitive: { cullMode: 'back', frontFace: 'ccw' }</code></li><li><strong>大量のモデルデータでの効きどころ</strong>：ソリッドの部品はほぼ閉じているので、ほとんどの部品に使える</li><li><strong>注意</strong>：断面表示で切り口から中が見えるときや、閉じていない面（板金の片面など）では、裏面も描く必要がある。「両面」用のパイプラインに分けておく</li></ul>
+<h3>断面表示（クリップ面）</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側。切り落とす部分を、ピクセルの計算より前の段で捨てられる</li><li><strong>WebGL2 では</strong>：標準には <code>gl_ClipDistance</code> が無い。拡張 <code>WEBGL_clip_cull_distance</code> がある環境ではそれを使う。無ければフラグメントシェーダーで <code>discard</code> する。<code>discard</code> を使うと、ピクセルの計算より先に深度テストする最適化（early-z）が効かなくなることがある</li><li><strong>WebGPU では</strong>：機能 <code>'clip-distances'</code> を付けて装置を受け取り、WGSL で <code>enable clip_distances;</code> と書くと、頂点シェーダーで <code>@builtin(clip_distances)</code> を出力できる。Chrome 131 から使える（アダプターがこの機能を持つ場合）</li><li><strong>大量のモデルデータでの効きどころ</strong>：断面は CAD の定番の表示。部品数が多いほど、<code>discard</code> との差が出やすい</li><li><strong>注意</strong>：切り口の「ふた」はクリップ面だけでは塗れない。ステンシルで切り口の内側を数え、ふたの面を塗る</li></ul>
+<h3>override 定数か、なんでも入りシェーダーか</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（分岐を消せる）と CPU 側（パイプラインが減る）の釣り合い</li><li><strong>WebGL2 では</strong>：<code>#define</code> を変えてシェーダーを別々に組むか、uniform の値で <code>if</code> 分岐する</li><li><strong>WebGPU では</strong>：WGSL の <code>override</code> 定数を、パイプラインを作るときの <code>constants</code> で決める。値ごとにパイプラインが1本増える代わりに、定数で決まる分岐をシェーダーを作る段で取り除ける（取り除くかは実装しだいで、仕様の保証ではない）。逆に、uniform で分岐する1本のシェーダー（なんでも入りシェーダー、uber shader）にすれば、パイプラインは少なく済む</li><li><strong>大量のモデルデータでの効きどころ</strong>：「断面あり／なし」「稜線あり／なし」のように、画面全体で一斉に切り替わるものは override に、部品ごとに違うものは値と分岐に寄せる</li><li><strong>注意</strong>：override の組み合わせを増やしすぎると、パイプラインを作る時間とキャッシュの数が膨らむ</li></ul>
+<p><strong>この節の出典</strong></p>
+<ul><li><a href="https://developer.chrome.com/blog/new-in-webgpu-131" target="_blank" rel="noopener">Chrome：New in WebGPU 131（Clip distances in WGSL）</a></li><li><a href="https://registry.khronos.org/webgl/extensions/WEBGL_clip_cull_distance/" target="_blank" rel="noopener">Khronos：WEBGL_clip_cull_distance</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createRenderPipeline" target="_blank" rel="noopener">MDN GPUDevice.createRenderPipeline()</a></li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=B2z0FhUk8gc" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/B2z0FhUk8gc/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=B2z0FhUk8gc" target="_blank" rel="noopener">WebGL 2: Transparency &amp; Depth</a><span class="vm">Andrew Adamson・13分・2022年</span><p>深度バッファの働き、アルファブレンド、描く順（不透明を先に、半透明を奥から手前へ）、同じ面に重なる物の扱い。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=-mUnWcxXkbc" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/-mUnWcxXkbc/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=-mUnWcxXkbc" target="_blank" rel="noopener">WebGPU for Beginners: Alpha Blending</a><span class="vm">GetIntoGameDev</span><p>画面に重ねる表示用のパイプラインを作り、最後に色の出力先へブレンドの設定（演算と係数）を足す。ブレンドの話は後半だけ。</p></div></li></ul>
+</section>
+<nav class="bottom"><a href="../ch05/index.html">← 第5章</a>計画<a href="../ch07/index.html">第7章 →</a></nav>
+</div>
+</html>

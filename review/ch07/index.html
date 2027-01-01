@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第7章 テクスチャ — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><a href="../ch06/index.html">← 第6章</a>計画<a href="../ch08/index.html">第8章 →</a></nav>
+<h1>第7章 テクスチャ — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch07/</code>（01_textured-cube 〜 08_cubemap-final）と <code>src/webgpu/ch07/7_1</code>・<code>7_2</code>・<code>7_3</code>・<code>7_4</code>・<code>7_6</code>・<code>7_8</code></p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>WebGL2 のテクスチャは「絵」と「読み方（拡大・縮小のしかた、端の扱い）」が1つの入れ物にまとまっていて、<code>gl.activeTexture</code> で番号の付いた差し込み口に挿して使う。<br>WebGPU では「絵（テクスチャ）」と「読み方（サンプラー）」が別々の物になり、どちらもバインドグループに入れてシェーダーに渡す。縮小用の絵（ミップマップ）の自動作成は無く、自分で作る。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<ol><li><code>gl.createTexture()</code> → <code>gl.bindTexture</code> → <code>gl.texImage2D</code> で画像を GPU に送る</li><li>その前に <code>gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)</code> で画像を上下反転して送る</li><li><code>gl.texParameteri</code> で拡大・縮小のしかた（<code>NEAREST</code> / <code>LINEAR</code> / <code>…_MIPMAP_…</code>）と端の扱い（<code>REPEAT</code> / <code>CLAMP_TO_EDGE</code> / <code>MIRRORED_REPEAT</code>）を決める</li><li><code>gl.generateMipmap</code> で縮小用の絵を自動で作る</li><li>描くとき：<code>gl.activeTexture(gl.TEXTURE0)</code> → <code>gl.bindTexture</code> → <code>gl.uniform1i(program.uSampler, 0)</code>。2枚使うなら <code>TEXTURE1</code> と <code>uSampler2</code> に1</li><li>キューブテクスチャ：<code>gl.TEXTURE_CUBE_MAP</code> に6面（<code>POSITIVE_X</code> 〜 <code>NEGATIVE_Z</code>）を送り、シェーダーでは向き（ベクトル）で読む</li></ol>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="js"><code>const bitmap = await createImageBitmap(img);
+const texture = device.createTexture({
+  size: [bitmap.width, bitmap.height],
+  format: 'rgba8unorm',
+  mipLevelCount: Math.floor(Math.log2(Math.max(bitmap.width, bitmap.height))) + 1,
+  usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+});
+device.queue.copyExternalImageToTexture(
+  { source: bitmap, flipY: true },      // WebGL の UNPACK_FLIP_Y に当たるのはここ
+  { texture },
+  [bitmap.width, bitmap.height],
+);
+generateMipmaps(texture);                // 自分で作る（縮小パスを mip の数だけ回す）
+
+const sampler = device.createSampler({   // 読み方は別の物
+  magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear',
+  addressModeU: 'repeat', addressModeV: 'repeat',
+});
+
+const bindGroup = device.createBindGroup({
+  layout,
+  entries: [
+    { binding: 1, resource: sampler },
+    { binding: 2, resource: texture.createView() },
+  ],
+});</code></pre>
+<pre data-lang="wgsl"><code>@group(0) @binding(1) var mySampler: sampler;
+@group(0) @binding(2) var myTexture: texture_2d&lt;f32&gt;;
+... textureSample(myTexture, mySampler, uv) ...</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td><code>gl.createTexture</code> ＋ <code>gl.texImage2D</code></td><td><code>device.createTexture</code> ＋ <code>queue.copyExternalImageToTexture</code></td><td>大きさ・形式・mip の数・使い道を最初に決める</td></tr><tr><td><code>gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true)</code></td><td><code>copyExternalImageToTexture</code> の <code>source</code> に <code>flipY: true</code></td><td>全体の設定ではなく、コピーごとの指定。<code>writeTexture</code> には無い</td></tr><tr><td><code>gl.texParameteri(… MAG_FILTER / MIN_FILTER …)</code></td><td><code>createSampler({ magFilter, minFilter, mipmapFilter })</code></td><td>読み方は別の物（WebGL2 にもサンプラーオブジェクトはあるが、本では使っていない）</td></tr><tr><td><code>gl.texParameteri(… WRAP_S / WRAP_T …)</code></td><td><code>addressModeU / addressModeV</code>：<code>'repeat' / 'clamp-to-edge' / 'mirror-repeat'</code></td><td></td></tr><tr><td><code>gl.generateMipmap</code></td><td>なし</td><td>縮小パスを自分で書くか、計算シェーダーで作る</td></tr><tr><td><code>gl.activeTexture</code> ＋ <code>gl.uniform1i(uSampler, 0)</code></td><td>バインドグループに <code>sampler</code> と <code>textureView</code> を入れる</td><td>番号の差し込み口が無い</td></tr><tr><td><code>sampler2D</code> / <code>texture()</code></td><td><code>texture_2d&lt;f32&gt;</code> ＋ <code>sampler</code> / <code>textureSample()</code></td><td>GLSL は1つの変数、WGSL は2つに分かれる</td></tr><tr><td><code>gl.TEXTURE_CUBE_MAP</code> ＋ 6面の <code>texImage2D</code></td><td>6層の <code>2d</code> テクスチャ ＋ <code>createView({ dimension: 'cube' })</code>、WGSL は <code>texture_cube&lt;f32&gt;</code></td><td>層の番号（0〜5）が +X, −X, +Y, −Y, +Z, −Z の順</td></tr><tr><td>拡張 <code>EXT_texture_filter_anisotropic</code></td><td><code>createSampler({ maxAnisotropy })</code></td><td>3つのフィルタが全部 <code>'linear'</code> のときだけ使える</td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) 絵と読み方を分けた</strong><br>WebGL2 の本の例は、拡大・縮小のしかたをテクスチャ自身に設定する。同じ絵を「くっきり」と「なめらか」の2通りで読みたいと、絵を2枚持つか、描くたびに設定を書き換えることになる。<br>WebGPU はサンプラーを別に作るので、1枚の絵を複数の読み方で使える。逆に、読み方の物は少数（たとえば「なめらか・繰り返し」「なめらか・端で止める」「くっきり」の数個）をアプリ全体で使い回せる。</p>
+<p><strong>(2) 差し込み口の番号をやめた</strong><br>WebGL2 は <code>TEXTURE0</code>、<code>TEXTURE1</code> … という全体で共有の差し込み口に挿し、シェーダーの変数に番号を教える。どこかで挿し替えたまま戻し忘れると、別の物に違う絵が貼られる。<br>WebGPU は、テクスチャとサンプラーをバインドグループに入れて丸ごと渡す。バインドグループは作ったら変わらないので、描くときは <code>setBindGroup</code> で選ぶだけになる。</p>
+<p><strong>(3) 決められることは最初に決める</strong><br>WebGPU のテクスチャは、作るときに大きさ・形式・mip の数・使い道（<code>usage</code>）を決め、あとから変えられない。ブラウザが作るときに一度だけ確かめれば済む。mip を自分で作るために縮小パスで描くなら、<code>usage</code> に <code>RENDER_ATTACHMENT</code> が要る、といった具合に、使い方も前もって宣言する。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<ul><li><strong>テクスチャの違いは描画命令を分ける</strong>：物ごとに貼る絵が違うと、物ごとにバインドグループが変わり、まとめて描けない（第5章のインスタンス描画が使えない）。対策は2つ。<ul><li><strong>テクスチャアトラス</strong>：複数の絵を1枚の大きな絵に並べ、物ごとに「どの区画を使うか（UV のずらしと倍率）」を渡す。UV は <code>offset + uv * scale</code> に付け替える。</li><li><strong>テクスチャ配列</strong>：同じ大きさの絵を層として重ねた1枚（WGSL の <code>texture_2d_array&lt;f32&gt;</code>、WebGL2 の <code>TEXTURE_2D_ARRAY</code>）。物ごとに層の番号を渡す。区画のにじみが起きず、mip も層ごとに正しく作れるので、絵の大きさが揃うならこちらが扱いやすい。</li></ul></li><li><strong>アトラスの注意</strong>：<ul><li><strong>にじみ</strong>：なめらかに読む（linear）と、区画の境目で隣の絵の色が混ざる。小さく表示されて縮小用の絵（mip）が使われると、混ざる幅がさらに広がる。区画の周りに余白を取り、端の色を外側に引き伸ばしておく。</li><li><strong>繰り返しが使えない</strong>：<code>addressMode: 'repeat'</code> は絵全体に効くので、区画の中だけで繰り返すには、シェーダーで <code>fract()</code> を使って自分で折り返す。</li><li><strong>大きさの上限</strong>：1枚の大きさには上限がある（WebGPU の既定は1辺 8192 ピクセル。端末の本当の上限は <code>adapter.limits</code> で確かめる）。</li></ul></li><li><strong>mip は速さにも効く</strong>：縮小して表示するときに大きな絵をそのまま読むと、読む場所が飛び飛びになり、GPU のキャッシュが効かず遅くなる。ちらつきも出る。mip を作っておくと、見た目と速さの両方が良くなる。</li><li><strong>作り直さない</strong>：サンプラーを変えたいだけなら、新しいサンプラーとバインドグループを作ればよく、絵を読み込み直す必要はない。よく使う読み方は最初に全部作っておく。</li><li><strong>画像の読み込みは止めない</strong>：<code>createImageBitmap</code> は画像の展開をメインの処理から外して行える。大量の絵を読むときは、描画ループを止めないように使う。</li></ul>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>テクスチャとサンプラーの分離</strong>：上の通り。</li><li><strong><code>copyExternalImageToTexture</code></strong>：<code>ImageBitmap</code>・<code>&lt;canvas&gt;</code>・<code>&lt;video&gt;</code> の1コマなどを、そのままテクスチャにコピーする。<code>flipY</code> や、アルファを掛け合わせた形で送る指定（<code>premultipliedAlpha</code>）もここで行う。</li><li><strong>ミップマップを自分で作る</strong>：mip を1段ずつ、ひとつ大きい段を読んで縮小して描く（描画パスを mip の数だけ回す）。計算シェーダーで作る方法もある。</li><li><strong>テクスチャビュー</strong>：<code>texture.createView({ baseMipLevel, mipLevelCount, baseArrayLayer, dimension })</code> で、テクスチャの一部や別の見え方（6層を <code>cube</code> として見る、など）を作る。バインドグループに入れるのはビュー。</li><li><strong>キューブテクスチャ</strong>：6層の2Dテクスチャを <code>dimension: 'cube'</code> のビューで見せる。</li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong>上下の向き</strong>：WebGL2 では画像を上下反転して送るのが慣習（GL 系では UV の v=0 を絵の下端とする考え方のため）。WebGPU にはこの全体の設定が無い。モデルの UV が GL 系の向きで作られているなら、<code>flipY: true</code> でコピーするか、シェーダーで <code>v</code> を <code>1 - v</code> にする。glTF の UV は左上が原点で、WebGPU の向きと合う。</li><li><strong><code>textureSample</code> はピクセルごとに分かれる条件分岐の中で使えない</strong>：WGSL では、<code>textureSample</code> は「全員が同じ道を通る」場所でしか呼べない（mip を選ぶのに隣のピクセルとの差を使うため）。ピクセルごとに結果が変わる条件（読んだ色や補間された値など）の <code>if</code> の中で呼ぶと、シェーダーの作成でエラーになる。uniform の値だけで決まる条件なら呼べる。分岐の前に読んでおくか、mip の段を指定する <code>textureSampleLevel</code> を使う。</li><li><strong>mip の数を指定しないと mip は無い</strong>：<code>mipLevelCount</code> の既定は1。<code>mipmapFilter</code> を指定しても、mip が無ければ縮小時に粗くなる。</li><li><strong>縮小パスのサンプラーは固定する</strong>：mip を作るときは <code>linear</code> のサンプラーで縮小する。見た目の切り替え用のサンプラー（<code>nearest</code> かもしれない）を流用すると、mip の質がその設定に引きずられる。</li><li><strong><code>usage</code> の付け忘れ</strong>：<code>copyExternalImageToTexture</code> の行き先には <code>COPY_DST</code> と <code>RENDER_ATTACHMENT</code> が要る。縮小パスで描くにも <code>RENDER_ATTACHMENT</code> が要る。</li><li><strong>キューブの面の向き</strong>：キューブテクスチャの面の並びと向きには決まりがあり、2Dの絵と同じ感覚で上下を決めると、一部の面だけ逆さまになる。面ごとに反転を足す前に、元の絵の向きの決まりを確かめる。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<ul><li><strong>7_3 はフィルタを変えるたびに全部作り直す</strong>：<code>src/webgpu/ch07/7_3/ch07_03_texture-filters.html</code> の UI は、どのフィルタを変えても <code>loadTexture()</code> を呼び、画像の読み込み・テクスチャの作成・mip の作成（シェーダーとパイプラインの作成を含む）をやり直している。変えたいのはサンプラーだけなので、サンプラーとバインドグループを作り直せば足りる。</li><li><strong>7_3 の mip を、表示用のサンプラーで作っている</strong>：<code>generateMipmaps</code> の縮小パスが、UI で選んだ <code>sampler</code>（<code>nearest</code> のこともある）をそのまま使っている。mip 作成専用の <code>linear</code> サンプラーを使う。</li><li><strong>上下反転をしていない</strong>：WebGL2 版はどのファイルも <code>UNPACK_FLIP_Y_WEBGL</code> を <code>true</code> にしているが、WebGPU 版には <code>flipY</code> も <code>1 - v</code> も無い（<code>src/webgpu</code> 全体で <code>flipY</code> は0件）。同じモデルと UV を使っているので、絵が上下逆に貼られている可能性がある。WebGL2 版と並べて確かめ、必要なら <code>flipY: true</code> を付ける。</li><li><strong>7_8 のキューブは3面だけ canvas で反転している</strong>：<code>negative-z</code>・<code>negative-x</code>・<code>positive-x</code> の3枚だけ、2D の canvas に描き直して上下反転している。見た目合わせの手当てで、なぜその3面なのかの根拠が無い。キューブの面の向きの決まりに合わせて整理し、反転が要るなら <code>copyExternalImageToTexture</code> の <code>flipY</code> を使う（canvas を経由しない）。</li><li><strong>7_8 はサンプラーを2つ作っているが、中身が同じ</strong>：<code>loadCubemapTexture</code> と <code>loadTexture</code> がそれぞれ同じ設定のサンプラーを作っている。1つを共有すればよい。</li><li><strong>パイプラインの名前</strong>：7_3・7_4・7_6・7_8 の通常の描画パイプラインのラベルが <code>"Triangle mipmapPipeline"</code> になっている。エラーの文にはラベルが出るので、正しい名前にしておくと調べやすい。</li><li><strong>使っていないファイル</strong>：<code>src/webgpu/common/js/Texture.js</code> は WebGL の書き方（<code>gl.createTexture</code>）のまま残っていて、WebGPU 版の章からは読み込まれていない（読み込んでいるのは、WebGL のまま置かれた <code>src/webgpu/ch01/ch01_04_showroom.html</code> だけ）。</li><li><strong>欠番</strong>：WebGL2 版の 7_5（multi-texture）と 7_7（cubemap）に当たるファイルが、WebGPU 版に無い。どちらも final 版（7_6・7_8）はある。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/texture-sampler" target="_blank" rel="noopener">wno.jp/webgpu テクスチャとサンプラー</a></li><li><a href="https://wno.jp/webgpu/copy-external-image" target="_blank" rel="noopener">wno.jp/webgpu copyExternalImageToTexture</a></li><li><a href="https://wno.jp/webgpu/mipmaps" target="_blank" rel="noopener">wno.jp/webgpu ミップマップ</a></li><li><a href="https://wno.jp/webgpu/skybox" target="_blank" rel="noopener">wno.jp/webgpu キューブテクスチャ</a></li><li>wno.jp/webgl テクスチャの上下反転（UNPACK_FLIP_Y_WEBGL）（記事予定）</li><li>wno.jp/webgl テクスチャアトラスとテクスチャ配列（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/" target="_blank" rel="noopener">WebGPU 仕様</a></li><li><a href="https://www.w3.org/TR/WGSL/" target="_blank" rel="noopener">WGSL 仕様</a>（textureSample と uniformity）</li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createTexture" target="_blank" rel="noopener">MDN GPUDevice.createTexture()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUQueue/copyExternalImageToTexture" target="_blank" rel="noopener">MDN GPUQueue.copyExternalImageToTexture()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createSampler" target="_blank" rel="noopener">MDN GPUDevice.createSampler()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUTexture/createView" target="_blank" rel="noopener">MDN GPUTexture.createView()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/pixelStorei" target="_blank" rel="noopener">MDN WebGLRenderingContext.pixelStorei()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/generateMipmap" target="_blank" rel="noopener">MDN WebGLRenderingContext.generateMipmap()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/createSampler" target="_blank" rel="noopener">MDN WebGL2RenderingContext.createSampler()</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>テクスチャは「切り替え」と「メモリの読み込み量」の両方で速さに効く。大量のモデルデータはテクスチャが少なく色の違いが主なので、ここではテクスチャを速く扱う方法と、そもそもテクスチャに頼らずに部品をまとめる方法を並べる。</p>
+<h3>テクスチャをまとめて、切り替えを減らす</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側。テクスチャ（WebGPU ではバインドグループ）を差し替える回数が減り、別々のテクスチャを使う物を1回の描画にまとめられる</li><li><strong>WebGL2 では</strong>：1枚に並べて貼るアトラス、または <code>gl.TEXTURE_2D_ARRAY</code>（層を重ねたテクスチャ）。シェーダーでは層の番号で引く</li><li><strong>WebGPU では</strong>：<code>size.depthOrArrayLayers</code> に層の数を入れて作り、ビューを <code>dimension: '2d-array'</code> にする。WGSL では <code>texture_2d_array&lt;f32&gt;</code> と <code>textureSample(t, s, uv, layer)</code>。層の数の既定の上限は 256（<code>maxTextureArrayLayers</code>）</li><li><strong>大量のモデルデータでの効きどころ</strong>：部品ごとの表面の模様やロゴなど、小さいテクスチャが多いときに、バインドグループ1つにまとめられる</li><li><strong>注意</strong>：アトラスは隣の絵がにじむので、余白を取り、UV を付け替える必要がある。配列テクスチャは全層が同じ大きさ・同じ形式でなければならない</li></ul>
+<h3>圧縮テクスチャ</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側のメモリの帯域と、読み込み（転送量・メモリ量）。圧縮されたまま GPU のメモリに置き、読むときに GPU の専用の回路が展開するので、シェーダー側の手間は増えない</li><li><strong>WebGL2 では</strong>：拡張 <code>WEBGL_compressed_texture_s3tc</code>（主にパソコン）、<code>WEBGL_compressed_texture_etc</code>、<code>WEBGL_compressed_texture_astc</code>（主にスマートフォン）。どれが使えるかは端末で違う</li><li><strong>WebGPU では</strong>：機能 <code>'texture-compression-bc'</code>、<code>'texture-compression-etc2'</code>、<code>'texture-compression-astc'</code>。アダプターが持つものを <code>requestDevice({ requiredFeatures })</code> で頼む</li><li><strong>大量のモデルデータでの効きどころ</strong>：テクスチャが多い場面（現場写真を貼った表示など）で、メモリが足りずに落ちるのを防ぐ</li><li><strong>注意</strong>：端末ごとに使える形式が違うので、KTX2 の Basis Universal 形式で1つ用意し、読み込むときに端末に合う形式へ変換するのが一般的</li></ul>
+<h3>ミップマップは速さのためでもある</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側のメモリの帯域。遠くの小さく写る物で、大きな元の絵を飛び飛びに読まずに済む</li><li><strong>WebGL2 では</strong>：<code>gl.generateMipmap()</code> と、縮小のフィルタ <code>LINEAR_MIPMAP_LINEAR</code></li><li><strong>WebGPU では</strong>：自動生成は無い。<code>mipLevelCount</code> を付けて作り、縮小パスか計算シェーダーで各段を自分で作る</li><li><strong>大量のモデルデータでの効きどころ</strong>：全体を引きで見る時間が長いので、遠くの部品のテクスチャ読み込みが軽くなる</li><li><strong>注意</strong>：メモリは元の約 4/3 倍になる</li></ul>
+<h3>テクスチャではなく「マテリアルの表」にして部品を結合する</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側。描画の命令の回数が大きく減る</li><li><strong>WebGL2 では</strong>：部品の頂点にマテリアルの番号を持たせ、色の表を uniform の配列か、小さなテクスチャ（1ピクセル＝1マテリアル）に入れて番号で引く</li><li><strong>WebGPU では</strong>：色の表を storage バッファに入れ、頂点のマテリアル番号（またはインスタンス番号）で引く</li><li><strong>大量のモデルデータでの効きどころ</strong>：色が違うだけの部品は、ジオメトリを結合して1回の描画にできる。色を変えるときは表の1項目を書き換えるだけで済む</li><li><strong>注意</strong>：結合すると部品単位で隠す・動かすのが難しくなる。部品の番号から表を引いて「表示しない」を表すなど、結合後も部品を区別できる作りにしておく</li></ul>
+<p><strong>この節の出典</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/" target="_blank" rel="noopener">WebGPU 仕様：上限値の表（maxTextureArrayLayers）と機能の一覧</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WEBGL_compressed_texture_s3tc" target="_blank" rel="noopener">MDN WEBGL_compressed_texture_s3tc</a></li><li><a href="https://www.khronos.org/ktx/" target="_blank" rel="noopener">Khronos：KTX と Basis Universal</a></li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=ocGDNM0AL3c" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/ocGDNM0AL3c/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=ocGDNM0AL3c" target="_blank" rel="noopener">WebGL 2: Mipmaps</a><span class="vm">Andrew Adamson・11分・2022年</span><p>ミップマップが何を解決するか、作り方、縮小時のフィルターの選び方。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=QubvRWJHTCA" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/QubvRWJHTCA/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=QubvRWJHTCA" target="_blank" rel="noopener">WebGPU for Beginners 08: Textures</a><span class="vm">GetIntoGameDev</span><p>画像を <code>createImageBitmap</code> で読み、<code>copyExternalImageToTexture</code> でテクスチャへ写し、ビューとサンプラーをバインドグループに入れて、シェーダーで <code>textureSample</code> する。</p></div></li></ul>
+</section>
+<nav class="bottom"><a href="../ch06/index.html">← 第6章</a>計画<a href="../ch08/index.html">第8章 →</a></nav>
+</div>
+</html>

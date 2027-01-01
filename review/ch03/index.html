@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第3章 ライト — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><a href="../ch02/index.html">← 第2章</a>計画<a href="../ch04/index.html">第4章 →</a></nav>
+<h1>第3章 ライト — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch03/</code>（01_goraud-lambert 〜 09_showroom-final）と <code>src/webgpu/ch03/</code>（<code>ch03_01</code> と <code>3_2</code>・<code>3_3</code>・<code>3_4</code>・<code>3_6</code>・<code>3_7</code> のフォルダ。05_wall、08・09_showroom は無い）</p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>WebGL2 は「<code>gl.uniform3fv(場所, 値)</code> で値を1つずつシェーダーに渡す。渡した値はプログラムが覚えている」。<br>WebGPU は「値はすべてバッファに詰め、そのバッファを<strong>バインドグループ</strong>という束にしてシェーダーに渡す。1つずつ渡す命令は無い」。<br>光の計算そのもの（ランバート、フォン）は、GLSL を WGSL に書き直すだけでほぼ同じ。変わるのは、値の渡し方と、その渡し方を速さのためにどう分けるか。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<ol><li>頂点に法線（面の向き）を持たせ、位置と一緒に属性として渡す</li><li><code>gl.getUniformLocation(program, 'uLightDirection')</code> で値の置き場所を聞いておく</li><li><code>gl.uniform3fv</code> / <code>gl.uniformMatrix4fv</code> で、光の向き・色、マテリアルの色、行列を渡す</li><li>法線の変換には、モデルビュー行列の逆行列を転置した「法線行列」を使う（<code>mat4.invert</code> → <code>mat4.transpose</code>）</li><li>グーロー：色を頂点シェーダーで計算し、三角形の中は色を補間する</li><li>フォン：法線や光の向きを補間して渡し、色はフラグメントシェーダーで1画素ずつ計算する</li><li>後半は、光の位置を持つ「点光源」と、複数の物を並べた場面</li></ol>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="wgsl"><code>struct Camera { proj: mat4x4f, view: mat4x4f, lightDir: vec3f, };   // 1フレームに1回変わる
+struct Object { model: mat4x4f, normal: mat4x4f, diffuse: vec4f, };  // 物ごとに違う
+
+@group(0) @binding(0) var&lt;uniform&gt; camera: Camera;
+@group(2) @binding(0) var&lt;uniform&gt; object: Object;</code></pre>
+<pre data-lang="js"><code>// 作るのは起動時だけ
+const camBuf = device.createBuffer({ size: 144, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+const camGroup = device.createBindGroup({
+  layout: cameraLayout,                           // 自分で作った共有のレイアウト
+  entries: [{ binding: 0, resource: { buffer: camBuf } }],
+});
+
+// 毎フレーム：中身を書き換えるだけ。バインドグループは作り直さない
+device.queue.writeBuffer(camBuf, 0, cameraData);
+pass.setBindGroup(0, camGroup);                   // パスの中で1回
+for (const obj of objects) {
+  pass.setBindGroup(2, obj.group);                // 物ごと
+  pass.drawIndexed(obj.count);
+}</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td><code>gl.getUniformLocation</code></td><td><code>@group(n) @binding(m)</code> を WGSL に書く</td><td>場所は聞くのではなく、自分で番号を決める</td></tr><tr><td><code>gl.uniform3fv</code> / <code>uniformMatrix4fv</code></td><td><code>queue.writeBuffer</code> でバッファに書く</td><td>値を1つずつ送る命令は無い</td></tr><tr><td>プログラムが値を覚えている</td><td>バインドグループが「どのバッファか」を覚えている</td><td>中身はバッファ側。書き換えればすぐ反映</td></tr><tr><td><code>out</code> / <code>in</code> の変数（varying）</td><td>構造体の <code>@location(n)</code></td><td>頂点の出力と色の入力で番号を合わせる</td></tr><tr><td><code>flat</code> / <code>smooth</code> / <code>centroid</code></td><td><code>@interpolate(flat)</code> / <code>perspective</code> / <code>linear</code>、<code>center</code> / <code>centroid</code> / <code>sample</code></td><td>既定は <code>perspective, center</code></td></tr><tr><td>GLSL の <code>inverse()</code></td><td>WGSL には行列の逆行列が無い</td><td>法線行列は JS 側で計算して渡す</td></tr><tr><td>ユニフォームブロック（UBO）</td><td>uniform バッファ</td><td>WebGL2 にもあるが、本では1つずつ渡す書き方</td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) 値を1つずつ渡すのをやめた</strong><br>WebGL2 の <code>gl.uniform*</code> は、呼ぶたびにブラウザが値を確かめて GPU 側へ送る。物が多いと、物ごとに何本も呼ぶことになる。<br>WebGPU では、値はバッファの中に並べておき、描くときは「このバッファの束を使う」と1回言うだけ。何十個の値でも、渡す命令は <code>setBindGroup</code> の1回で済む。</p>
+<p><strong>(2) バインドグループは「束」で、束ごとに差し替えられる</strong><br>WGSL では、値を <code>@group(0)</code>・<code>@group(1)</code>・<code>@group(2)</code> と最大4つの束に分けて置ける（既定の上限 <code>maxBindGroups</code> は 4）。束ごとに <code>setBindGroup</code> で差し替えるので、「変わる頻度」で束を分けると、変わらない束は差し替えずに済む。</p>
+<div class="scroll"><table><thead><tr><th>束</th><th>中身</th><th>差し替える頻度</th></tr></thead><tbody><tr><td>group 0</td><td>カメラの行列、光</td><td>1フレームに1回（パスの最初に1回 <code>setBindGroup</code>）</td></tr><tr><td>group 1</td><td>マテリアル（色、テクスチャ）</td><td>マテリアルが変わったとき</td></tr><tr><td>group 2</td><td>物ごとの行列、法線行列</td><td>物ごと</td></tr></tbody></table></div>
+<p>第2章の「パイプライン → バインドグループ → バッファ」の並べ替えと組み合わせると、同じマテリアルの物を続けて描くことで group 1 の差し替えも減る。</p>
+<p><strong>(3) レイアウトを「共有」すると、束をパイプラインどうしで使い回せる</strong><br>バインドグループには、形を表す「バインドグループレイアウト」がある。<code>device.createBindGroupLayout</code> で自分で作り、<code>device.createPipelineLayout</code> で全部のパイプラインに同じものを渡すと、group 0 のカメラの束は、面用のパイプラインでも線用のパイプラインでもそのまま使える。パイプラインを切り替えても、合う束は差し直す必要がない。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<ul><li><strong>バインドグループは起動時に作る</strong>：中身を変えたいときは <code>writeBuffer</code> でバッファを書き換える。毎フレーム <code>createBindGroup</code> を呼ぶと、そのたびに確かめる作業が走り、捨てた束のごみも増える。</li><li><strong>書き込みはまとめる</strong>：物ごとに <code>writeBuffer</code> を呼ぶより、全部の物の値を1つの大きな <code>Float32Array</code> に並べて、1回の <code>writeBuffer</code> で送るほうが軽い。</li><li><strong>物が10万個あったら</strong>：物ごとにバッファと束を10万組作るのは重い。手は2つある。<ul><li><strong>動的オフセット</strong>：1本の大きな uniform バッファに物ごとの値を 256 バイトおきに並べ、束は1つだけ作る。描くときに <code>setBindGroup(2, group, [i * 256])</code> と、ずらす量だけ変える。レイアウトに <code>hasDynamicOffset: true</code> が要る。256 は既定の <code>minUniformBufferOffsetAlignment</code>。</li><li><strong>ストレージバッファ ＋ インスタンス番号</strong>：物ごとの値を配列にして1本のストレージバッファに入れ、シェーダーが <code>instance_index</code> で自分の分を読む。束の差し替えそのものが無くなる（第5章）。</li><li>uniform バッファ1つで見える大きさには上限がある（既定の <code>maxUniformBufferBindingSize</code> は 64KiB）。大量のデータはストレージバッファに置く。</li></ul></li><li><strong>グーローとフォンの重さ</strong>：グーローは頂点の数だけ、フォンは画素の数だけ光を計算する。画面いっぱいの物ならフォンが重い。逆に、細かい三角形が大量にある CAD データでは、頂点の数が画素の数を上回ることもあり、どちらが重いかは場面で変わる。</li></ul>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>uniform バッファ</strong>：<code>usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST</code>。WGSL では <code>var&lt;uniform&gt;</code>。</li><li><strong>バインドグループとレイアウト</strong>：レイアウト＝「何番に何の種類の資源が来るか、どのシェーダーから見えるか（<code>visibility</code>）」。バインドグループ＝そのレイアウトに実物のバッファやテクスチャを当てはめたもの。</li><li><strong><code>layout: 'auto'</code> の落とし穴</strong>：<ul><li>自動で作られたレイアウトは、そのパイプライン専用になる。中身が同じでも、別のパイプラインの <code>getBindGroupLayout(0)</code> で作った束は使えない。</li><li>シェーダーが実際に使っていない binding は、レイアウトから外される。その binding を束に入れるとエラーになる。</li><li>練習では便利だが、パイプラインを複数持つなら、レイアウトは自分で作って共有する。</li></ul></li><li><strong>uniform の並び方（16バイト境界）</strong>：WGSL の型には「置ける位置」の決まりがある。<ul><li><code>vec3f</code> は 16 バイトの位置から始まり、大きさは 12 バイト。次に <code>vec3f</code> が来ると 4 バイトの隙間ができる</li><li><code>vec3f</code> の直後の <code>f32</code> は、その隙間（13〜16 バイト目）に入る</li><li><code>mat4x4f</code> は 64 バイト。<code>mat3x3f</code> は列ごとに 16 バイトで計 48 バイト（36 ではない）</li><li>uniform の配列は、要素が 16 バイトおきでないといけない。<code>array&lt;f32, N&gt;</code> は uniform では使えないので <code>array&lt;vec4f, N&gt;</code> にする（WGSL の言語機能 <code>uniform_buffer_standard_layout</code> が使える環境では、この制限は外れる）</li></ul></li><li><strong><code>@interpolate</code></strong>：頂点シェーダーの出力を三角形の中でどう補間するか。整数の出力は <code>@interpolate(flat)</code> が必須（補間できないため）。物の番号を色シェーダーに渡すときに使う（第8章のピッキング）。</li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong>JS 側の詰め方と WGSL の並びがずれる</strong>：エラーは出ず、光の色や向きがおかしくなるだけなので気づきにくい。WGSL の構造体ごとに「何バイト目に何があるか」の表を書いてから詰める。全部 <code>vec4f</code> にそろえるのも手。</li><li><strong><code>visibility</code> の付け忘れ</strong>：レイアウトの <code>visibility</code> が <code>VERTEX</code> だけなのに色シェーダーで uniform を読むと、パイプラインを作るときにエラーになる。フォンでは <code>VERTEX | FRAGMENT</code> が要る。</li><li><strong>束の大きさ</strong>：束に当てるバッファの範囲（<code>size</code>）は、WGSL の構造体の大きさ以上でなければならない。</li><li><strong>補間された法線は長さが1ではない</strong>：フォンでは、色シェーダーで <code>normalize</code> し直す。</li><li><strong>方向は w = 0</strong>：法線や光の向きを行列で変換するときは <code>vec4f(n, 0.0)</code>。位置は <code>1.0</code>。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<ul><li><code>src/webgpu/ch03/3_3/ch03_03_goraud-phong.html</code>：<ul><li>GUI の値を変えるたびに <code>setupUniforms(); render();</code> を呼んでいる。<code>render()</code> は中で <code>requestAnimationFrame(render)</code> を呼ぶので、変えるたびに描画ループが1本ずつ増える。回転が速くなり、1フレームに何度も描くことになる。値を変えたときは <code>writeBuffer</code> だけ呼び、ループは増やさない。</li><li>同じく <code>setupUniforms()</code> は呼ぶたびに <code>createBuffer</code> で新しいバッファと束を作り、古いものを捨てていない。</li><li>カメラ・光・マテリアルをすべて1つの構造体に入れ、毎フレーム光とマテリアルまで書き直している。変わるのはモデルビュー行列だけなので、束を分けると書く量が減る。</li><li>毎フレーム、確認用の <code>debugBuffer</code> にも同じ値をコピーしている。確認が済んだら外す。</li></ul></li><li><code>src/webgpu/ch03/3_7/ch03_07_positional-lighting.html</code>：<ul><li>毎フレーム <code>updateUniforms</code> の中で、物ごとに <code>createBindGroup</code> を呼んでいる。束は起動時に1回作れば、中身を書き換えるだけで反映される。</li><li>光の値を物ごとのバッファに1つずつ複製している。光は group 0 に1つ置けばよい。</li><li><code>pass.drawIndexed(indexLength, objects.length)</code> と、2番目の引数（インスタンスの数）に物の数を渡している。シェーダーはインスタンス番号を使っていないので、すべての物が同じ場所に物の数だけ重ねて描かれる。絵は変わらないが、描く量が物の数倍になっている。1 にする。</li></ul></li><li><code>ch03_01</code>・<code>3_2</code>・<code>3_3</code> は gl-matrix、<code>3_4</code> 以降は wgpu-matrix を使っていて、奥行きの扱いが混ざっている（第4章）。</li><li>法線を <code>vec4f(normal, 1.0)</code> で変換している（<code>3_3</code>・<code>3_7</code>）。法線行列の作り方上、結果の xyz は変わらないが、方向なので <code>0.0</code> のほうが意図がはっきりする。</li><li><code>src/webgpu/ch03/</code> に <code>ch03_05_wall</code>・<code>ch03_08_showroom</code>・<code>ch03_09_showroom-final</code> が無い。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/uniform-buffer" target="_blank" rel="noopener">wno.jp/webgpu uniform のバッファ</a></li><li><a href="https://wno.jp/webgpu/bind-group" target="_blank" rel="noopener">wno.jp/webgpu bind group</a></li><li><a href="https://wno.jp/webgpu/interstage-interpolate" target="_blank" rel="noopener">wno.jp/webgpu @interpolate</a></li><li><a href="https://wno.jp/webgpu/lighting" target="_blank" rel="noopener">wno.jp/webgpu 光の計算</a></li><li>wno.jp/webgpu uniform の並び方（16バイト境界）（記事予定）</li><li>wno.jp/webgpu 動的オフセット（記事予定）</li><li>wno.jp/webgl uniform と getUniformLocation（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/WGSL/#memory-layouts" target="_blank" rel="noopener">WGSL 仕様 メモリの並び（Memory Layout）</a></li><li><a href="https://www.w3.org/TR/webgpu/#bind-groups" target="_blank" rel="noopener">WebGPU 仕様 バインドグループ</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createBindGroupLayout" target="_blank" rel="noopener">MDN GPUDevice.createBindGroupLayout()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createPipelineLayout" target="_blank" rel="noopener">MDN GPUDevice.createPipelineLayout()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/setBindGroup" target="_blank" rel="noopener">MDN GPURenderPassEncoder.setBindGroup()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUSupportedLimits" target="_blank" rel="noopener">MDN GPUSupportedLimits</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/uniform" target="_blank" rel="noopener">MDN WebGLRenderingContext.uniform[1234][fi][v]()</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>第3章は「シェーダーに値（行列・光・色）を渡す」章。値の渡し方を工夫すると、渡す回数が減るうえ、第2章の「結合」もしやすくなる。</p>
+<h3>値を更新の頻度で分ける</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（値を書き込む回数と、束を付け替える回数）</li><li><strong>WebGPU では</strong>：毎フレーム変わるもの（カメラ・光）を group 0、マテリアルごとのものを group 1、物ごとのものを group 2 に分ける。group 0 はフレームの最初に1回付ければ、パイプラインを切り替えても（レイアウトが合っていれば）付け直さなくてよい。全パイプラインで group 0 のレイアウトを共通にしておく</li><li><strong>WebGL2 では</strong>：カメラと光を uniform ブロックにまとめ、<code>uniformBlockBinding</code> で全シェーダーの同じ結び付け番号につなぐ。1本の uniform バッファを毎フレーム1回書けば、全シェーダーから読める</li><li><strong>大量のモデルデータでの効きどころ</strong>：カメラの行列を部品の数だけ書く、という無駄が消える。部品が数万あると、この差は大きい</li><li><strong>注意</strong>：WebGPU の <code>layout: 'auto'</code> はパイプラインごとに別のレイアウトになり、束を使い回せない。共有したいなら、レイアウトを自分で作って渡す</li></ul>
+<h3>物ごとの行列を1本の大きなバッファに入れる</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（バッファや束を作る回数、書き込みの回数）</li><li><strong>WebGPU では</strong>：2つのやり方がある。(1) 動的オフセット：1本の uniform バッファに物ごとの値を 256 バイトおきに並べ、<code>setBindGroup(2, group, [offset])</code> で位置だけずらす（束は1つで済む）。(2) storage バッファ＋番号：全部の行列を storage バッファに並べ、シェーダーで番号（<code>instance_index</code> など）を使って引く</li><li><strong>WebGL2 では</strong>：1本の uniform バッファに並べ、<code>bindBufferRange(gl.UNIFORM_BUFFER, 番号, buffer, offset, size)</code> で範囲を切り替える。オフセットは <code>UNIFORM_BUFFER_OFFSET_ALIGNMENT</code> の倍数にする</li><li><strong>大量のモデルデータでの効きどころ</strong>：物ごとに束やバッファを作らずに済む。書き込みも、全部の行列を1回の <code>writeBuffer</code> / <code>bufferSubData</code> でまとめて送れる</li><li><strong>注意</strong>：(1) の動的オフセットは、1つの値が小さくても 256 バイトおきになるので、メモリの無駄が出る。数が多いなら (2) の storage が向く</li></ul>
+<h3>色（マテリアル）を表にして、番号で引く</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（色の違いで描画を分けなくてよくなる）</li><li><strong>WebGPU では</strong>：全部の色を storage バッファに表として並べ、頂点やインスタンスに持たせた番号で引く</li><li><strong>WebGL2 では</strong>：storage バッファが無いので、色の表をテクスチャに入れて <code>texelFetch</code> で引くか、uniform ブロックの配列に入れる（uniform ブロックの大きさは、保証されている最小が 16KB なので、数が多いならテクスチャ）</li><li><strong>大量のモデルデータでの効きどころ</strong>：CAD はテクスチャより色の違いが主なので、色さえ表にすれば、色違いの部品も第2章の「結合」で1つにできる。選択ハイライトも、表の色を書き換えるだけで済む</li><li><strong>注意</strong>：半透明の色は、不透明と同じ描画にまとめられない（第6章）。表に「半透明か」の印も持たせ、描画を分ける</li></ul>
+<h3>光の計算を絞る</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（ピクセルごとの計算）</li><li><strong>WebGL2 / WebGPU とも</strong>：光の数をシェーダーの中で固定し、ループや分岐を減らす。CAD の表示は、視点に付いた光（カメラと一緒に動く光）1つと環境光で足りることが多い</li><li><strong>大量のモデルデータでの効きどころ</strong>：画面いっぱいに部品が並ぶので、ピクセルごとの計算の軽さがそのまま効く</li><li><strong>注意</strong>：見た目の要望（金属の質感など）とのかね合いで決める</li></ul>
+<h3>シェーダーの種類を管理する</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（使わない処理を含まない、短いシェーダーになる）</li><li><strong>WebGPU では</strong>：WGSL の <code>override</code> 定数を使い、パイプラインを作るときに <code>constants: { ... }</code> で値を決める。同じシェーダーの文字列から、「断面あり」「断面なし」などの違うパイプラインを作れる</li><li><strong>WebGL2 では</strong>：シェーダーの文字列の <code>#version 300 es</code> の次の行に <code>#define</code> を足して（<code>#version</code> は必ず1行目に置く決まりなので、その前には足せない）、種類ごとに別のシェーダーとしてコンパイルする</li><li><strong>大量のモデルデータでの効きどころ</strong>：何でも入りのシェーダーに条件分岐を詰めるより、必要な種類だけの短いシェーダーのほうが速い</li><li><strong>注意</strong>：種類を増やすほどパイプラインも増え、切り替えも増える。第2章の「並べて描く」と合わせて、種類の数を抑える</li></ul>
+<p><strong>この節の出典</strong></p>
+<ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/uniformBlockBinding" target="_blank" rel="noopener">MDN WebGL2RenderingContext.uniformBlockBinding()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/bindBufferRange" target="_blank" rel="noopener">MDN WebGL2RenderingContext.bindBufferRange()</a></li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=EcLagI5JWHs" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/EcLagI5JWHs/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=EcLagI5JWHs" target="_blank" rel="noopener">WebGL 2: Directional diffuse lighting</a><span class="vm">Andrew Adamson・33分・2022年</span><p>法線、内積、法線用の行列（逆行列の転置）、なめらかな陰影まで。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=mk8ZeEXsRvc" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/mk8ZeEXsRvc/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=mk8ZeEXsRvc" target="_blank" rel="noopener">WebGPU for Beginners: Bind Groups and Bindings</a><span class="vm">GetIntoGameDev・14分</span><p>1つにまとめていたバインドグループを「フレームごと」と「マテリアルごと」に分け直す。10 節の「更新頻度で分ける」の実演になっている。</p></div></li></ul>
+</section>
+<nav class="bottom"><a href="../ch02/index.html">← 第2章</a>計画<a href="../ch04/index.html">第4章 →</a></nav>
+</div>
+</html>

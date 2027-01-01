@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第4章 カメラ — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><a href="../ch03/index.html">← 第3章</a>計画<a href="../ch05/index.html">第5章 →</a></nav>
+<h1>第4章 カメラ — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch04/</code>（01_model-view-translation 〜 06_projection-modes）と <code>src/webgpu/ch04/</code>（<code>4_1</code> 〜 <code>4_6</code> のフォルダ。6本そろっている）</p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>行列の考え方（モデル・ビュー・射影、カメラ＝ビュー行列の逆）は、WebGL2 と WebGPU でまったく同じ。<br>違うのは<strong>奥行きの範囲</strong>。WebGL2 は画面の奥行きを -1〜1 で表し、WebGPU は 0〜1 で表す。だから WebGL2 用に作られた射影行列をそのまま使うと、WebGPU では正しくない。<br>もう1つ、WebGPU には深度バッファが自動で付かないので、深度テクスチャを自分で作る。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<ol><li>モデルビュー行列で物を動かす（平行移動・回転）。<code>mat4.translate</code> / <code>mat4.rotate</code></li><li>カメラの行列はモデルビュー行列の逆。カメラを右に動かすことは、世界を左に動かすことと同じ</li><li>周回カメラ（物の周りを回る）と追跡カメラ（自分が動く）の2種類を作る</li><li>射影行列で、遠近（<code>mat4.perspective</code>）と平行（<code>mat4.ortho</code>）を切り替える</li><li><code>gl.enable(gl.DEPTH_TEST)</code> と <code>gl.depthFunc(gl.LEQUAL)</code> で、手前の物が奥の物を隠すようにする</li><li>行列は1フレームに1回 <code>gl.uniformMatrix4fv</code> で渡し、物ごとにはマテリアルの色だけを変えて描く</li></ol>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="js"><code>// 深度テクスチャ：キャンバスと同じ大きさで作る。大きさが変わったら作り直す
+const depthTexture = device.createTexture({
+  size: [canvas.width, canvas.height],
+  format: 'depth24plus',
+  usage: GPUTextureUsage.RENDER_ATTACHMENT,
+});
+
+// パイプラインに深度の設定を焼き込む
+const pipeline = device.createRenderPipeline({
+  /* … */
+  depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' },
+});
+
+// パスに深度テクスチャを付ける
+const pass = encoder.beginRenderPass({
+  colorAttachments: [/* … */],
+  depthStencilAttachment: {
+    view: depthTexture.createView(),
+    depthClearValue: 1.0,
+    depthLoadOp: 'clear',
+    depthStoreOp: 'store',
+  },
+});
+
+// 射影行列は 0〜1 用を使う
+mat4.perspective(fov, aspect, near, far);       // wgpu-matrix（WebGPU 用。0〜1）
+mat4.perspectiveZO(out, fov, aspect, near, far); // gl-matrix 3.4 以降（ZO = 0〜1）</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td>奥行き -1〜1</td><td>奥行き 0〜1</td><td>x と y は両方 -1〜1、上が +y</td></tr><tr><td>gl-matrix の <code>mat4.perspective</code> / <code>ortho</code></td><td>wgpu-matrix の <code>perspective</code> / <code>ortho</code>、gl-matrix の <code>perspectiveZO</code> / <code>orthoZO</code></td><td>WebGL2 用の行列を使うと手前が欠ける</td></tr><tr><td>深度バッファは自動で付く</td><td><code>createTexture({ format: 'depth24plus' })</code> を自分で</td><td>大きさが変わったら作り直す</td></tr><tr><td><code>gl.enable(gl.DEPTH_TEST)</code> ＋ <code>gl.depthFunc</code> ＋ <code>gl.depthMask</code></td><td>パイプラインの <code>depthStencil</code>（<code>depthCompare</code>、<code>depthWriteEnabled</code>）</td><td>描く途中で変えられない</td></tr><tr><td><code>gl.clearDepth(1.0)</code> ＋ <code>gl.clear(DEPTH_BUFFER_BIT)</code></td><td><code>depthClearValue: 1.0</code> ＋ <code>depthLoadOp: 'clear'</code></td><td></td></tr><tr><td><code>gl.viewport(x, y, w, h)</code>（y は下から）</td><td><code>pass.setViewport(x, y, w, h, minDepth, maxDepth)</code>（y は上から）</td><td>画面を分割するときに上下が逆になる</td></tr><tr><td>行列は列優先の <code>Float32Array</code></td><td>WGSL の <code>mat4x4f</code> も列優先</td><td>gl-matrix / wgpu-matrix の配列をそのまま書ける</td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) 奥行き 0〜1 にそろえた</strong><br>Direct3D・Metal・Vulkan は奥行きを 0〜1 で扱う。WebGPU はこれらの上で動くので、同じ決まりにそろえた。WebGL2 の -1〜1 は OpenGL の決まり。</p>
+<p><strong>(2) WebGL2 用の射影行列を WebGPU で使うと何が起きるか</strong><br>WebGL2 用の行列は、手前の面（near）を -1 に、奥の面（far）を 1 に写す。WebGPU は奥行きが 0 より小さい所を捨てるので、near から「奥行き 0 に写る所」までが欠ける。far が near よりずっと大きいとき、その境目はおよそ near の2倍の距離になる。カメラのすぐ前の物が消える、平行投影なら手前半分が消える、という形で出る。<br>また、0〜1 のうち使われる範囲が狭くなるぶん、深度の細かさも損をする。</p>
+<p><strong>(3) 深度も「パイプラインに焼き込む」と「パスに付ける」に分かれた</strong><br>深度の比べ方と書くかどうかはパイプラインに、深度テクスチャそのものはパスに付ける。パイプラインの <code>depthStencil.format</code> と、パスに付けた深度テクスチャの形式は一致していなければならない。深度テクスチャを付けたパスでは、深度の設定が無いパイプラインは使えない（逆も同じ）。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<ul><li><strong>カメラの行列は1つだけ置く</strong>：射影・ビューの行列は、全部の物で同じ。第3章の group 0 に1つ置き、1フレームに1回 <code>writeBuffer</code> する。物ごとのバッファに同じ行列を複製すると、物の数だけ書き込みが増える。</li><li><strong>手前から描く</strong>：不透明な物を手前から奥へ順に描くと、奥の物の画素は深度テストで先に捨てられ、色の計算（フラグメントシェーダー）を飛ばせる。多くの GPU はこれを色の計算の前に行う。ただし、シェーダーで深度を書き換えたり <code>discard</code> したりすると、この早い段階の判定が効かなくなることがある。</li><li><strong>使わない深度は残さない</strong>：深度をそのパスの後で使わないなら <code>depthStoreOp: 'discard'</code> にする。タイル型の GPU（スマホ・タブレット）では、深度をメモリへ書き戻す手間が省ける。</li><li><strong>物が10万個あったら</strong>：<ul><li>物ごとに JS で <code>ビュー × モデル</code> を毎フレーム計算すると、それだけで重い。動かない物のモデル行列は起動時に一度だけ GPU に送り（第5章のストレージバッファ）、カメラの行列と掛けるのはシェーダーに任せる。</li><li>カメラに映らない物は描かない（視錐台カリング）。物ごとの箱（バウンディングボックス）を視錐台と比べる。10万個を毎回全部比べる代わりに、空間をツリー構造で分けて、映らない枝ごと飛ばす。</li></ul></li></ul>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>深度テクスチャと <code>depthStencil</code></strong>：形式は <code>depth24plus</code>（24ビット以上の深度）、<code>depth32float</code>（32ビット浮動小数）、ステンシル付きの <code>depth24plus-stencil8</code> など。<code>depth24plus</code> は実際の中身が端末で変わるので、中身を読みたいときは <code>depth32float</code> を使う。</li><li><strong>reversed-Z（奥行きの反転）</strong>：<code>depth32float</code> を使い、近い所を 1、遠い所を 0 に写す射影行列を作る。<code>depthClearValue: 0</code>、<code>depthCompare: 'greater'</code> にする。<ul><li>なぜ効くか：浮動小数は 0 に近いほど細かく表せる。普通の写し方では遠くの物が 1 の近くに押し込まれ、細かさが足りずに面がちらつく（Z ファイティング）。反転すると、遠くの物が細かく表せる 0 の近くに来て、この2つの偏りが打ち消し合う。</li><li>WebGPU は最初から 0〜1 なので、この方法がそのまま使える。WebGL2 の -1〜1 の決まりでは、そのままでは同じ効果が得にくい。</li></ul></li><li><strong>大きな座標と float32 の精度</strong>：<ul><li>float32 の有効桁はおよそ7桁。座標が 300,000（m）なら、表せる間隔はおよそ 0.03m（3cm）になる。測量座標をそのまま頂点に入れると、頂点が3cm単位にそろってしまい、カメラを動かすと形が震える。</li><li>対策は<strong>原点移動（RTC：Relative To Center）</strong>。頂点は「物やタイルの中心からの差」で持つ（小さい数なので float32 で足りる）。大きな数どうしの引き算（中心 − カメラの位置）は JS の数値（float64）で行い、結果の小さい数だけを GPU に送る。</li><li>これは深度の細かさとは別の問題。震えは頂点の位置、ちらつきは深度、と分けて考える。</li><li>10万個の物すべてで中心を変えると、毎フレームの計算が増える。タイルごとに中心を1つ持ち、タイル単位で <code>ビュー × 中心の移動</code> を計算するのが実用的。</li></ul></li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong>深度テクスチャの作り直し忘れ</strong>：キャンバスの大きさを変えたのに深度テクスチャが古い大きさのままだと、パスを始めるときにエラーになる。色と深度は同じ大きさ。</li><li><strong>WebGL2 の <code>gl.clearDepth()</code> は 0〜1 に丸められる</strong>：本のコード（<code>ch04_06</code>）は <code>gl.clearDepth(100)</code> としているが、実際には 1 として扱われる。</li><li><strong>ビューポートの y は上から</strong>：画面を上下に分けて描くとき、WebGL2 と逆になる。</li><li><strong>射影行列のライブラリを混ぜない</strong>：同じプロジェクトで gl-matrix の <code>perspective</code>（-1〜1）と wgpu-matrix の <code>perspective</code>（0〜1）を混ぜると、ページによって奥行きの扱いが違ってしまう。</li><li><strong>near を小さくしすぎない</strong>：深度の細かさは主に near で決まる（far を縮めるより near を上げるほうが効く）。near を 0.1 から 1 に上げるだけで、遠くのちらつきが大きく減ることがある。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<ul><li><strong>良かった点</strong>：<code>src/webgpu/ch04/</code> はすべて wgpu-matrix を使っていて、奥行き 0〜1 の行列になっている。大きさが変わったときに深度テクスチャも作り直している。</li><li>一方、第2章（<code>ch02_05</code>〜<code>09</code>）と第3章（<code>ch03_01</code>・<code>3_2</code>・<code>3_3</code>）はリポジトリ内の gl-matrix 2.7.0 の <code>mat4.perspective</code> を使っていて、-1〜1 用の行列のまま。gl-matrix 2.7.0 には <code>perspectiveZO</code> が無い。</li><li><code>4_5/ch04_05_car.html</code> と <code>4_6/ch04_06_projection-modes.html</code>：<ul><li><code>updateUniforms()</code> が毎フレーム、同じビュー・法線の行列（<code>4_6</code> は射影も）を、車の部品ごとのバッファ（約180個）に1つずつ書いている。さらに部品ごとに <code>createBindGroup</code> を毎フレーム呼んでいる。WebGL2 版は行列を1フレームに1回渡すだけ。カメラの行列は group 0 に1つ置き、物ごとの束は起動時に1回だけ作る。</li><li><code>pass.drawIndexed(indexLength, objects.length)</code> で、インスタンスの数に物の数を渡している（<code>4_1</code>〜<code>4_4</code> も同じ）。インスタンス番号を使っていないので、すべての部品が同じ場所に約180回ずつ重ねて描かれている。1 にする。</li><li>部品ごとに <code>wireframe ? linePipeline : trianglePipeline</code> を選んで <code>setPipeline</code> している。線の物と面の物を先に分けて並べておけば、パイプラインの切り替えは2回で済む。</li><li>束を作るときも <code>object.wireframe</code> でどちらのパイプラインの <code>getBindGroupLayout(0)</code> を使うか分けているが、両方のパイプラインに同じ <code>uniformBindGroupLayout</code> を渡しているので、どちらで作っても両方で使える。</li><li><code>loadByParts()</code> が Promise を返していないので、<code>Promise.all</code> は車の部品の読み込みを待っていない。<code>setupBuffers()</code> の時点で部品が読み込み途中のことがある。</li></ul></li><li><code>src/webgl2/ch04/ch04_06_projection-modes.html</code>：<code>gl.clearDepth(100)</code> は 1 に丸められる（上の 7 節）。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/mvp-matrices" target="_blank" rel="noopener">wno.jp/webgpu 物・見る・写すの行列</a></li><li><a href="https://wno.jp/webgpu/depth-test" target="_blank" rel="noopener">wno.jp/webgpu depthStencil</a></li><li>wno.jp/webgpu reversed-Z（記事予定）</li><li>wno.jp/webgpu 大きな座標と原点移動（RTC）（記事予定）</li><li>wno.jp/webgl 射影行列と奥行き -1〜1（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/#coordinate-systems" target="_blank" rel="noopener">WebGPU 仕様 座標系（Coordinate Systems）</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/createTexture" target="_blank" rel="noopener">MDN GPUDevice.createTexture()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUCommandEncoder/beginRenderPass" target="_blank" rel="noopener">MDN GPUCommandEncoder.beginRenderPass()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/setViewport" target="_blank" rel="noopener">MDN GPURenderPassEncoder.setViewport()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/clearDepth" target="_blank" rel="noopener">MDN WebGLRenderingContext.clearDepth()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/depthFunc" target="_blank" rel="noopener">MDN WebGLRenderingContext.depthFunc()</a></li><li><a href="https://glmatrix.net/docs/module-mat4.html" target="_blank" rel="noopener">gl-matrix mat4.perspectiveZO</a></li><li><a href="https://wgpu-matrix.org/" target="_blank" rel="noopener">wgpu-matrix</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>第4章は「カメラから何が見えるか」の章。見えない物・小さすぎる物を描かないのが、大量のモデルデータでいちばん効く施策になる。最後の「深度の精度と大きな座標」は速さではなく正しさの話だが、カメラと行列の話なのでここで扱う。</p>
+<h3>見えない部品を描かない（視錐台カリング）</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側（描く命令の数）と GPU 側（頂点の数）</li><li><strong>WebGL2 / WebGPU とも</strong>：API の機能ではなく、アプリ側で行う。部品ごとの境界箱をツリーの形（BVH・オクツリー（octree））にまとめ、カメラの見える範囲（視錐台）と重ならない枝は、まとめて飛ばす。完全に内側の枝は、中の部品を1つずつ調べずに全部描く</li><li><strong>大量のモデルデータでの効きどころ</strong>：拡大して一部を見ているとき、画面の外の数万部品を一度に省ける。ツリーにしておけば、調べる回数も部品数より大幅に少ない</li><li><strong>注意</strong>：結合（第2章）した塊は丸ごと見えるか見えないかになる。塊を大きくしすぎると、少しだけ見えている塊も全部描くことになる。空間的に近い部品どうしで結合する。</li><li><strong>補足</strong>：画面の中にあっても他の部品に隠れている物を省くには、隠れ判定のクエリを使う（WebGL2 は <code>beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, query)</code>、WebGPU は描画パスの <code>occlusionQuerySet</code> と <code>beginOcclusionQuery</code>）。結果はすぐには届かず、1フレーム以上遅れる（数フレームかかることもある）ので、前のフレームまでに届いた結果で判断する</li></ul>
+<h3>画面で小さすぎる部品を描かない</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU 側と GPU 側。ほとんど見えない物の頂点処理が消える</li><li><strong>WebGL2 / WebGPU とも</strong>：境界球の半径を画面上のピクセル数に直し、数ピクセル未満なら描かない</li><li><strong>大量のモデルデータでの効きどころ</strong>：全体を見たとき、ボルトやワッシャーなど小さな部品は点にしか見えないのに、頂点の数は多い。ここを省くだけで頂点の数が大きく減る</li><li><strong>注意</strong>：省いた部品が消えたり出たりしてちらつくことがある。止まったら全部描く（第5章の「操作中は簡易表示」）と組み合わせる</li></ul>
+<h3>遠い・小さい部品は粗いジオメトリーにする（LOD）</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（頂点と三角形の数）</li><li><strong>WebGL2 / WebGPU とも</strong>：部品ごとに細かさの違うジオメトリーを何段階か用意し、画面上の大きさで選ぶ。同じ頂点バッファに段階ごとの番号の範囲を並べておけば、描くときに範囲（<code>firstIndex</code> と数）を変えるだけで切り替えられる</li><li><strong>大量のモデルデータでの効きどころ</strong>：曲面の多い部品（配管・ねじ）は三角形が多いので、遠くでは粗いジオメトリーで十分</li><li><strong>注意</strong>：粗いジオメトリーを作るのは読み込み前のデータ変換で行う。表示中に作ると重い</li></ul>
+<h3>不透明な物を手前から描く</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（隠れるピクセルの色の計算）</li><li><strong>WebGL2 / WebGPU とも</strong>：不透明な物を、カメラに近い順に描く。深度テストで奥のピクセルが先に落とされ、色の計算（フラグメントシェーダー）を省ける GPU が多い。深度だけを先に描き、2回目で色を塗る「深度の先描き」という手もある</li><li><strong>大量のモデルデータでの効きどころ</strong>：組立品は中の部品が外装に隠れることが多いので、隠れるピクセルが多い</li><li><strong>注意</strong>：シェーダーで深度を書き換えたり <code>discard</code> を使ったりすると、この省略が効かなくなる GPU がある。また、第2章の「切り替えの順に並べる」とぶつかるので、どちらを優先するかは測って決める。Apple の GPU のように描く順に関係なく隠れた面を省く GPU では、この並べ替えの効果は小さい</li></ul>
+<h3>深度の精度と大きな座標（速さではなく正しさの施策）</h3>
+<ul><li><strong>何を直すか</strong>：遠くの面がちらつく（深度の精度不足）、座標が大きいと形が震える（float32 の精度不足）</li><li><strong>WebGL2 では</strong>：near を上げる（深度の細かさは主に near で決まる）。大きな座標は、CPU 側（float64）でカメラからの相対座標にしてから GPU に渡す（RTC・原点の移動）。WebGL2 は深度が -1〜1 の決まりなので、reversed-Z（遠くを 0、近くを 1 にする）は効果が出にくい</li><li><strong>WebGPU では</strong>：深度が 0〜1 の決まりなので、reversed-Z が素直に使える。深度テクスチャを <code>depth32float</code> にし、near と far を入れ替えた射影行列を使い、深度の比較を <code>'greater'</code>、クリア値を 0 にする。大きな座標の扱いは WebGL2 と同じ</li><li><strong>大量のモデルデータでの効きどころ</strong>：工場やプラントのように広い範囲と細かい部品が同居するデータでは、どちらも起きやすい</li><li><strong>注意</strong>：RTC は行列を毎フレーム CPU 側で作り直す必要がある。部品ごとにやると重いので、近い部品をまとめた塊ごとに基準点を持たせる</li></ul>
+<p><strong>この節の出典</strong></p>
+<ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPURenderPassEncoder/beginOcclusionQuery" target="_blank" rel="noopener">MDN GPURenderPassEncoder.beginOcclusionQuery()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGL2RenderingContext/beginQuery" target="_blank" rel="noopener">MDN WebGL2RenderingContext.beginQuery()</a></li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>すべて英語（字幕も英語）。チャプター名と字幕の抜粋で中身を確かめて選んだ（2026-12-31）。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=s6xGZy2FIMo" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/s6xGZy2FIMo/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=s6xGZy2FIMo" target="_blank" rel="noopener">WebGL 2: Cameras &amp; Perspective（Part 1）</a><span class="vm">Andrew Adamson・13分・2022年</span><p>モデル・ビュー・投影の行列、lookAt、透視投影と平行投影、near / far での切り取り。</p></div></li><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=cWl4M0vsiSA" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/cWl4M0vsiSA/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=cWl4M0vsiSA" target="_blank" rel="noopener">WebGL 2: Cameras &amp; Perspective（Part 2）</a><span class="vm">Andrew Adamson・10分・2022年</span><p>クリップ空間を目で見える形にして、面のちらつき（z-fighting）を説明する。深度の精度は far より near で決まる、という話が 10 節と重なる。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=LpilBGSVRo0" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/LpilBGSVRo0/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=LpilBGSVRo0" target="_blank" rel="noopener">WebGPU for Beginners: Depth Testing</a><span class="vm">GetIntoGameDev・13分・2022年</span><p>深度テクスチャを作り、パイプラインの <code>depthStencil</code> とレンダーパスの設定（<code>depthClearValue</code> など）を、仕様を読みながら足していく。</p></div></li></ul>
+</section>
+<nav class="bottom"><a href="../ch03/index.html">← 第3章</a>計画<a href="../ch05/index.html">第5章 →</a></nav>
+</div>
+</html>

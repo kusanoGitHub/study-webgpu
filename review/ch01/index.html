@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第1章 はじめに — WebGPU に置き換える</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #f5f6f9; --surface: #ffffff; --fg: #1a2130; --muted: #5a6478; --line: #dce1ea;
+  --gl: #b8410f; --gl-soft: #fbeee7; --gpu: #2d58cc; --gpu-soft: #eaf0fd; --mark: #fff3c4;
+  --font-body: "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif;
+  --font-code: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11141a; --surface: #191e26; --fg: #e5e8ee; --muted: #9ba4b5; --line: #2a313d;
+    --gl: #f28b5b; --gl-soft: #2b1d16; --gpu: #86a2ff; --gpu-soft: #18203a; --mark: #3a3216;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.85;
+  padding-inline: 16px; padding-block: 32px 72px;
+}
+.wrap { max-width: 860px; margin-inline: auto; display: grid; gap: 28px; }
+a { color: var(--gpu); text-underline-offset: 3px; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.4; margin: 0; }
+h1 { font-size: 28px; font-weight: 700; }
+h2 { font-size: 20px; font-weight: 700; display: flex; align-items: baseline; gap: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+h2 .sec { font-family: var(--font-code); font-size: 13px; color: var(--muted); font-weight: 600; }
+h3 { font-size: 16px; font-weight: 700; margin-top: 10px; }
+h3.gl { color: var(--gl); } h3.gpu { color: var(--gpu); }
+p { margin: 0; }
+code { font-family: var(--font-code); font-size: .86em; background: var(--line); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+pre { margin: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; }
+pre code { background: none; padding: 0; font-size: 13px; overflow-wrap: normal; }
+section { display: grid; gap: 12px; min-width: 0; }
+ul, ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; }
+li > ul, li > ol { margin-top: 4px; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 8px 12px; border-bottom: 1px solid var(--line); min-width: 9em; }
+th { font-size: 12px; color: var(--muted); font-weight: 700; }
+tbody tr:last-child td { border-bottom: 0; }
+nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; font-size: 14px; }
+.toc { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.toc a { display: block; padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--fg); text-decoration: none; font-size: 13px; }
+.toc a span { font-family: var(--font-code); color: var(--muted); margin-right: 5px; font-size: 12px; }
+#s10 { background: var(--mark); border-radius: 12px; padding: 18px; }
+#s10 h2 { border-bottom-color: color-mix(in srgb, var(--fg) 18%, transparent); }
+.videos { list-style: none; padding: 0; gap: 12px; }
+.video { display: grid; grid-template-columns: 200px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.video .thumb { display: block; }
+.video img { display: block; width: 100%; height: auto; border-radius: 6px; background: var(--line); }
+.video > div { min-width: 0; display: grid; gap: 2px; align-content: start; }
+.video .vt { font-weight: 700; color: var(--fg); }
+.video .vm { font-size: 12px; color: var(--muted); }
+.video p { font-size: 14px; }
+@media (max-width: 600px) {
+  h1 { font-size: 23px; }
+  .video { grid-template-columns: 1fr; }
+}
+</style>
+<!-- .md から build.mjs で作った写し。直すときは .md を直して作り直す -->
+<div class="wrap">
+<nav class="top"><span></span>計画<a href="../ch02/index.html">第2章 →</a></nav>
+<h1>第1章 はじめに — WebGPU に置き換える</h1>
+<ul class="toc"><li><a href="#s1"><span>1</span>ひとことで言うと</a></li><li><a href="#s2"><span>2</span>この章の WebGL2 の流れ</a></li><li><a href="#s3"><span>3</span>WebGPU に置き換えると</a></li><li><a href="#s4"><span>4</span>何が変わったか、なぜか</a></li><li><a href="#s5"><span>5</span>速さの観点</a></li><li><a href="#s6"><span>6</span>この章で扱う WebGPU 独自の機能</a></li><li><a href="#s7"><span>7</span>つまずきやすい所</a></li><li><a href="#s8"><span>8</span>2024年のコードの見直し</a></li><li><a href="#s9"><span>9</span>出典と関連記事</a></li><li><a href="#s10"><span>10</span>描画を速くする施策</a></li><li><a href="#s11"><span>11</span>動画</a></li></ul>
+<p>対応するコード：<code>src/webgl2/ch01/</code> と <code>src/webgpu/ch01/</code>（どちらも 01_canvas 〜 05_attributes-final）</p>
+<section id="s1"><h2><span class="sec">1</span>ひとことで言うと</h2>
+<p>WebGL2 は「キャンバスから描画の窓口を1つもらえば、すぐ命令を出せる」。<br>WebGPU は「使う GPU を選び、装置（デバイス）を受け取り、キャンバスをその装置用に設定して、命令を録ってからまとめて送る」。<br>第1章の「画面を1色で塗る」だけでも、この違いがすべて出てくる。</p>
+</section>
+<section id="s2"><h2><span class="sec">2</span>この章の WebGL2 の流れ</h2>
+<ol><li><code>&lt;canvas&gt;</code> を置く</li><li><code>canvas.getContext('webgl2', 属性)</code> で描画の窓口（コンテキスト）を受け取る。失敗すると <code>null</code></li><li><code>gl.clearColor(r, g, b, a)</code> で「塗る色」を設定する</li><li><code>gl.clear(gl.COLOR_BUFFER_BIT)</code> で塗る</li><li><code>gl.getParameter(gl.COLOR_CLEAR_VALUE)</code> で、今の設定を読み戻せる</li></ol>
+<p>ポイントは、<code>gl</code> が「今の色」「今の設定」を覚えている入れ物であること。設定した値は次に変えるまで残り、どの関数からでも読み書きできる。</p>
+</section>
+<section id="s3"><h2><span class="sec">3</span>WebGPU に置き換えると</h2>
+<pre data-lang="js"><code>if (!navigator.gpu) { /* WebGPU が使えないブラウザ */ }
+const adapter = await navigator.gpu.requestAdapter();   // 使う GPU を選ぶ（非同期）
+const device  = await adapter.requestDevice();          // その GPU の装置を受け取る（非同期）
+
+const context = canvas.getContext('webgpu');
+context.configure({
+  device,
+  format: navigator.gpu.getPreferredCanvasFormat(),     // その端末で効率の良い色の並び
+  alphaMode: 'opaque',
+});
+
+// 塗る：命令を録る → 送る
+const encoder = device.createCommandEncoder();
+const pass = encoder.beginRenderPass({
+  colorAttachments: [{
+    view: context.getCurrentTexture().createView(),     // 今フレームの描き先
+    loadOp: 'clear',                                    // 始めに塗りつぶす
+    clearValue: [0.2, 0.8, 0.2, 1],
+    storeOp: 'store',                                   // 結果を残す
+  }],
+});
+pass.end();
+device.queue.submit([encoder.finish()]);</code></pre>
+<div class="scroll"><table><thead><tr><th>WebGL2</th><th>WebGPU</th><th>メモ</th></tr></thead><tbody><tr><td><code>canvas.getContext('webgl2')</code></td><td><code>requestAdapter()</code> → <code>requestDevice()</code> → <code>getContext('webgpu')</code> → <code>configure()</code></td><td>WebGPU は最初の2段が非同期（<code>await</code>）</td></tr><tr><td><code>gl.clearColor()</code> ＋ <code>gl.clear()</code></td><td>描画パスの <code>loadOp: 'clear'</code> と <code>clearValue</code></td><td>「塗る」は独立した命令ではなく、パスの始め方の指定</td></tr><tr><td><code>gl.getParameter(gl.COLOR_CLEAR_VALUE)</code></td><td>なし（JS 側の変数で持つ）</td><td>WebGPU は「今の設定」を覚えていない</td></tr><tr><td>属性 <code>antialias: true</code></td><td>自分で多重サンプルのテクスチャを作る（第9章）</td><td>既定で自動、がない</td></tr><tr><td>属性 <code>depth</code> / <code>stencil</code></td><td>自分で深度テクスチャを作る（第4・6章）</td><td>同上</td></tr><tr><td>属性 <code>alpha</code> / <code>premultipliedAlpha</code></td><td><code>configure</code> の <code>alphaMode: 'opaque' / 'premultiplied'</code></td><td></td></tr><tr><td>属性 <code>preserveDrawingBuffer</code></td><td>なし</td><td>前の絵を残したいなら自前のテクスチャに描いてコピーする</td></tr><tr><td>属性 <code>powerPreference</code></td><td><code>requestAdapter({ powerPreference })</code></td><td>GPU を選ぶ段で指定する</td></tr><tr><td><code>gl.getError()</code></td><td><code>device.pushErrorScope()</code> / <code>popErrorScope()</code>、<code>uncapturederror</code> イベント</td><td>WebGPU のエラーは Promise で後から届く</td></tr><tr><td><code>webglcontextlost</code> イベント</td><td><code>device.lost</code>（Promise）</td><td>失ったら装置を取り直す</td></tr></tbody></table></div>
+</section>
+<section id="s4"><h2><span class="sec">4</span>何が変わったか、なぜか</h2>
+<p><strong>(1) 「覚えている入れ物」から「その場で全部渡す」へ</strong><br>WebGL2 の <code>gl</code> は、色・深度・ブレンドなどの設定をすべて内部に覚えている。便利だが、どこかで設定を変えたまま戻し忘れると、無関係な描画まで変わる。描く命令が来るたびに、ブラウザは「今の設定の組み合わせで本当に描けるか」を確かめ直す必要もある。<br>WebGPU は「今の色」を持たない。塗る色は、その描画パスを始めるときに直接渡す。この「必要なものをその場で全部渡す」は、第2章のパイプラインでさらにはっきりする。</p>
+<p><strong>(2) 命令を「すぐ実行」から「録ってからまとめて送る」へ</strong><br>WebGL2 の <code>gl.clear()</code> は呼んだ瞬間に命令として出ていく（ように見える）。WebGPU は、エンコーダーに命令を録り、<code>finish()</code> で1本の命令列にし、<code>queue.submit()</code> でまとめて送る。録る作業は GPU を待たずに進むので、1フレーム分を録って1回送る、という形が自然に作れる。</p>
+<p><strong>(3) 「GPU を選ぶ」「何を使うか宣言する」段がある</strong><br>WebGPU は、アダプター（GPU）を選んでから装置を受け取る。装置を受け取るときに、使う追加機能（features）と上限値（limits）を宣言する。宣言しなかった機能は、その GPU が持っていても使えない。どの端末でも同じ動きにするための作り。</p>
+</section>
+<section id="s5"><h2><span class="sec">5</span>速さの観点</h2>
+<ul><li><strong>GPU の返事を待つ命令は遅い</strong>：WebGL2 の <code>gl.getError()</code> や <code>gl.readPixels()</code> は、それまでの命令が GPU 側で済むのを待つことがある。毎フレーム呼ぶと、CPU と GPU が交互に待ち合う。WebGPU には、その場で待つ読み出しがそもそもない。エラーも読み戻しも Promise で後から受け取る。</li><li><strong>送る回数を少なく</strong>：WebGPU では <code>queue.submit()</code> を1フレームに1回程度にまとめるのが基本。物ごとに submit すると、そのたびに GPU 側との受け渡しが発生する。</li><li><strong>上限値は自分で上げる</strong>：WebGPU の上限値（たとえば1つのストレージバッファに入る大きさ）は、既定ではどの端末でも動く控えめな値になっている。大量のデータを1つのバッファに入れたいなら、<code>adapter.limits</code> で端末の本当の上限を見て、<code>requestDevice({ requiredLimits })</code> で上げておく必要がある。大量のモデルデータでつまずきやすい所。</li></ul>
+</section>
+<section id="s6"><h2><span class="sec">6</span>この章で扱う WebGPU 独自の機能</h2>
+<ul><li><strong>アダプターと装置</strong>：<code>navigator.gpu</code> → <code>GPUAdapter</code> → <code>GPUDevice</code>。以降のバッファ・テクスチャ・パイプラインは、すべてこの装置から作る。</li><li><strong>キャンバスの設定（configure）</strong>：キャンバスと装置を結び付け、色の並び（format）を決める。<code>getPreferredCanvasFormat()</code> は端末ごとに <code>bgra8unorm</code> か <code>rgba8unorm</code> を返す。決め打ちせず、これを使う。</li><li><strong>命令の録り方</strong>：コマンドエンコーダー → 描画パス → <code>finish()</code> → <code>queue.submit()</code>。第2章以降の描画は、すべてこの枠の中に書く。</li><li><strong>エラーの受け取り方</strong>：<code>device.pushErrorScope('validation')</code> で囲み、<code>popErrorScope()</code> の Promise でエラーを受け取る。囲んでいないエラーは <code>device</code> の <code>uncapturederror</code> イベントに届く。開発中はこのイベントで <code>console.error</code> に出しておくと、黙って何も描かれない状態に気づける。</li></ul>
+</section>
+<section id="s7"><h2><span class="sec">7</span>つまずきやすい所</h2>
+<ul><li><strong><code>getCurrentTexture()</code> は毎フレーム呼ぶ</strong>：描き先は表示のたびに入れ替わる。前のフレームで受け取ったものを使い回してはいけない。</li><li><strong>既定の設定は何もない</strong>：WebGL2 では、何もしなくてもアンチエイリアスと深度バッファが付いてくる。WebGPU ではどちらも自分で作る。第4章で深度、第9章でアンチエイリアス（MSAA）を扱う。</li><li><strong>HTTPS でしか使えない</strong>：<code>navigator.gpu</code> は安全な接続（HTTPS か localhost）でしか出てこない。</li><li><strong>初期化が非同期</strong>：<code>requestAdapter</code> と <code>requestDevice</code> は <code>await</code> が要る。描画ループは、装置を受け取ってから始める。</li><li><strong><code>requestAdapter()</code> は <code>null</code> を返すことがある</strong>：<code>navigator.gpu</code> があっても、使える GPU が無ければ <code>null</code>。両方を確かめる。</li><li><strong>WebGL2 の <code>gl.clear()</code> はビューポートの影響を受けない</strong>：本のコードは塗ったあとに <code>gl.viewport(0, 0, 0, 0)</code> を呼んでいるが、塗る範囲には効かない（効くのはシザーテストと書き込みマスク）。WebGPU でも <code>loadOp: 'clear'</code> は描き先全体を塗る。</li></ul>
+</section>
+<section id="s8"><h2><span class="sec">8</span>2024年のコードの見直し</h2>
+<ul><li><code>src/webgpu/ch01/ch01_04_showroom.html</code>：WebGPU 版のフォルダにあるが、中身は WebGL のまま（<code>utils.getGLContext</code> を使い、<code>webgpu/common/js/</code> に無い <code>Program.js</code> などを読み込んでいる）。置き換えていない。</li><li><code>src/webgpu/ch01/ch01_05_attributes-final.html</code>：キーを押すたびにエンコーダーを作って塗っている。この例ならよいが、実際のアプリでは「キーは色の変数を変えるだけ」「塗るのは <code>requestAnimationFrame</code> の描画ループの中で1回」に分けたほうがよい。描く場所が1か所にまとまり、第5章のアニメーションにもそのままつながる。</li><li>同じファイル：<code>adapter.requestDevice()</code> に <code>requiredLimits</code> も <code>uncapturederror</code> の受け取りも無い。今後の章のために、装置を受け取る所に <code>device.addEventListener('uncapturederror', e =&gt; console.error(e.error.message))</code> を足しておくとよい。</li><li>同じファイル：WebGL2 版の数字キー判定 <code>event.keyCode</code> は古い書き方。WebGPU 版は <code>event.key</code> に直してあり、こちらがよい。</li></ul>
+</section>
+<section id="s9"><h2><span class="sec">9</span>出典と関連記事</h2>
+<p><strong>wno.jp</strong></p>
+<ul><li><a href="https://wno.jp/webgpu/first-triangle" target="_blank" rel="noopener">wno.jp/webgpu 最初の三角形</a></li><li><a href="https://wno.jp/webgpu/clear-color" target="_blank" rel="noopener">wno.jp/webgpu loadOp / clearValue</a></li><li><a href="https://wno.jp/webgpu/render-loop" target="_blank" rel="noopener">wno.jp/webgpu getCurrentTexture</a></li><li><a href="https://wno.jp/webgpu/error-scope" target="_blank" rel="noopener">wno.jp/webgpu pushErrorScope</a></li><li>wno.jp/webgl コンテキストと属性（記事予定）</li></ul>
+<p><strong>仕様・MDN</strong></p>
+<ul><li><a href="https://www.w3.org/TR/webgpu/" target="_blank" rel="noopener">WebGPU 仕様</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPU/requestAdapter" target="_blank" rel="noopener">MDN GPU.requestAdapter()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUAdapter/requestDevice" target="_blank" rel="noopener">MDN GPUAdapter.requestDevice()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUCanvasContext/configure" target="_blank" rel="noopener">MDN GPUCanvasContext.configure()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/GPUDevice/pushErrorScope" target="_blank" rel="noopener">MDN GPUDevice.pushErrorScope()</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/getContext" target="_blank" rel="noopener">MDN HTMLCanvasElement.getContext()</a>（WebGL の属性一覧）</li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/WebGLRenderingContext/clear" target="_blank" rel="noopener">MDN WebGLRenderingContext.clear()</a></li></ul>
+</section>
+<section id="s10"><h2><span class="sec">10</span>描画を速くする施策</h2>
+<p>第1章は「描く準備」の章。描く前の設定（いつ描くか・何ピクセル描くか・どの GPU を使うか・何を付けるか）だけでも、大量のモデルデータの表示はかなり軽くなる。</p>
+<h3>必要なときだけ描く</h3>
+<ul><li><strong>何が速くなるか</strong>：CPU と GPU の両方。止まっている間の仕事がゼロになる（発熱と電池も減る）</li><li><strong>WebGL2 では</strong>：<code>requestAnimationFrame</code> を毎フレーム回し続けず、「カメラが動いた」「物が変わった」ときだけ1回描く。描かなかったフレームは、前の絵がそのまま表示される</li><li><strong>WebGPU では</strong>：同じ考え方。描かないフレームは <code>getCurrentTexture()</code> を呼ばず、<code>queue.submit()</code> もしない。キャンバスは前の絵を表示し続ける</li><li><strong>大量のモデルデータでの効きどころ</strong>：図面を眺めている・説明を読んでいる時間が長いので、その間の負荷が無くなる。回転中だけ全力で描けばよい</li><li><strong>注意</strong>：描く理由（変わったという印）を1か所で管理しないと、「変わったのに描かれない」不具合になる</li></ul>
+<h3>描画の解像度を調整する</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（ピクセルの数＝色の計算とメモリの帯域）</li><li><strong>WebGL2 では</strong>：<code>canvas.width = cssWidth * Math.min(devicePixelRatio, 上限)</code> のように、端末の画素密度に上限を付ける。回転中だけ解像度を下げ、止まったら戻す</li><li><strong>WebGPU では</strong>：同じく <code>canvas.width</code> / <code>canvas.height</code> で決まる。深度テクスチャや MSAA 用のテクスチャも同じ大きさで作り直す</li><li><strong>大量のモデルデータでの効きどころ</strong>：画素密度 3 の端末で上限を 2 にするだけで、ピクセルの数は半分以下になる（3×3=9 → 2×2=4）</li><li><strong>注意</strong>：大きさを変えると、深度テクスチャなど描き先の作り直しが要る。回転のたびに作り直すと逆に重いので、回転中用と静止用の2組を持つか、表示の範囲（ビューポート）だけを変える</li></ul>
+<h3>GPU の選び方と上限値</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（性能の高い GPU を使う）と、データを大きなバッファにまとめられること</li><li><strong>WebGL2 では</strong>：<code>getContext('webgl2', { powerPreference: 'high-performance' })</code>。上限値は <code>gl.getParameter(gl.MAX_TEXTURE_SIZE)</code> などで読むだけで、上げることはできない</li><li><strong>WebGPU では</strong>：<code>requestAdapter({ powerPreference: 'high-performance' })</code>。既定の上限値は控えめ（例：<code>maxBufferSize</code> 256MiB、<code>maxStorageBufferBindingSize</code> 128MiB）なので、<code>adapter.limits</code> を見て <code>requestDevice({ requiredLimits })</code> で必要な分だけ上げる</li><li><strong>大量のモデルデータでの効きどころ</strong>：数十万部品の行列・色・頂点を大きなバッファにまとめる設計（第3・5章）は、上限値を上げないと入りきらないことがある</li><li><strong>注意</strong>：<code>powerPreference</code> は希望であって、必ずその GPU になるとは限らない</li></ul>
+<h3>既定で付く重いものを外す</h3>
+<ul><li><strong>何が速くなるか</strong>：GPU 側（メモリの量と帯域）</li><li><strong>WebGL2 では</strong>：<code>antialias</code> は既定で <code>true</code>（MSAA の分だけメモリと帯域を使う）。要らない場面では <code>false</code> にして、必要なら後処理の軽いアンチエイリアスに置き換える。<code>preserveDrawingBuffer</code> は既定の <code>false</code> のままにする（仕様は「<code>true</code> にすると一部の環境で大きく遅くなりうる」と注意している。描き先を入れ替えるだけで済まず、写す手間が増えるためとされる）</li><li><strong>WebGPU では</strong>：既定で付くものが無い。深度・MSAA・ステンシルは、要るものだけ自分で作る</li><li><strong>大量のモデルデータでの効きどころ</strong>：回転中は MSAA を切り、止まったら MSAA を付けて描き直す、という切り替えが WebGPU だと素直に書ける（パイプラインと描き先を2組持つ）</li><li><strong>注意</strong>：WebGL2 の <code>antialias</code> はコンテキストを作るときにしか決められない。途中で切り替えるなら、自前の MSAA 描き先（<code>renderbufferStorageMultisample</code>）を使う</li></ul>
+</section>
+<section id="s11"><h2><span class="sec">11</span>動画</h2>
+<p>「設計の考え方」の1本だけ日本語で、ほかは英語（字幕も英語）。チャプター名と字幕で中身を確かめて選んだ（2026-12-31）。第1章は全体像をつかむ章なので、WebGPU 側は「WebGL と何が違うか」を通しで話す動画を選んだ。</p>
+<h3 class="gl">WebGL2</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=J9NC6Zf2uk4" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/J9NC6Zf2uk4/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=J9NC6Zf2uk4" target="_blank" rel="noopener">Fun with WebGL 2.0 : 001 The first Vertex</a><span class="vm">SketchpunkLabs・11分・2017年</span><p>コンテキストを受け取り、シェーダーとバッファを用意して、点を1つ描くまで。この章の流れとそのまま重なる。</p></div></li></ul>
+<h3 class="gpu">WebGPU</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=KOuzoUQhhrE" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/KOuzoUQhhrE/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=KOuzoUQhhrE" target="_blank" rel="noopener">Migration from WebGL to WebGPU</a><span class="vm">Conf42・24分・2023年</span><p>アダプター・デバイス・キャンバスの設定から、プログラムとパイプラインの違い、uniform、クリップ空間、テクスチャの向きまでを、WebGL と並べて比べる。</p></div></li><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=41pC1MLMVdA" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/41pC1MLMVdA/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=41pC1MLMVdA" target="_blank" rel="noopener">Introduction to WebGPU（CIS 565 Fall 2023）</a><span class="vm">Brandon Jones・1時間57分・2023年</span><p>Chrome の WebGPU 実装側の人による大学の講義。最初の三角形、シェーダーへの資源の渡し方、パイプラインを止まらずに作る方法、render bundle。長いので、章を進めながら分けて見るとよい。</p></div></li></ul>
+<h3>設計の考え方</h3>
+<ul class="videos"><li class="video"><a class="thumb" href="https://www.youtube.com/watch?v=XqpQ549I7AM" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/XqpQ549I7AM/mqdefault.jpg" alt="" loading="lazy" width="320" height="180"></a><div><a class="vt" href="https://www.youtube.com/watch?v=XqpQ549I7AM" target="_blank" rel="noopener">【歴史】オブジェクト指向は失敗だったのか。35年のすれ違いの歴史。</a><span class="vm">直也テック・36分・2026年・日本語</span><p>描画の解説ではなく、設計の歴史の動画。「人が見る形（階層）と、プログラムが速く動く形（配列）は分けてよい」という、ツリー構造と描画リストを分ける理由を説明している。見る所は 1:38〜2:20（部品は番号だけ、データは種類ごとの配列）、4:16〜4:57（編集画面は階層、裏側は配列）、14:09〜14:50（並べて持つと速い理由）、32:00〜32:25。元は Casey Muratori の講演「The Big OOPs」。</p></div></li></ul>
+</section>
+<nav class="bottom"><span></span>計画<a href="../ch02/index.html">第2章 →</a></nav>
+</div>
+</html>
