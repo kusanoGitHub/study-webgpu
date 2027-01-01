@@ -307,3 +307,29 @@ fn fragmentMain() -> @location(0) vec4<f32> {
 - [WebGPU Fundamentals 頂点バッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-vertex-buffers.html)（`stepMode: 'instance'` も出てくる）
 - [WebGPU Fundamentals ユニフォーム](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-uniforms.html)
 - [WebGPU Fundamentals inter-stage（シェーダ間）変数](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-inter-stage-variables.html)
+
+## `@builtin` は、頂点シェーダーが GPU に送りたい物・受け取りたい物を書くのか（2027-01-01）
+
+ほぼそのとおり。正確には「GPU の**決まった処理**とやり取りする値」を書く（シェーダー自体も GPU の上で動いているので、相手は GPU 全体ではなく、書き換えられない決まった処理）。
+
+```
+頂点バッファー ──@location──▶ 頂点シェーダー ──@builtin(position)──▶ 決まった処理（三角形を組む・ラスタライズ）
+                 決まった処理 ──@builtin(vertex_index など)──▶ 頂点シェーダー
+頂点シェーダー ──@location（varying）──▶ フラグメントシェーダー ──@location──▶ 描き先（色）
+                 決まった処理 ──@builtin(position など)──▶ フラグメントシェーダー ──@builtin(frag_depth)──▶ 深度テスト
+```
+
+| | 受け取る（決まった処理 → シェーダー） | 送る（シェーダー → 決まった処理） |
+|---|---|---|
+| 頂点シェーダー | `vertex_index`（何番目の頂点か）、`instance_index`（何番目のインスタンスか） | `position`（クリップ空間の位置。必須） |
+| フラグメントシェーダー | `position`（ピクセルの座標）、`front_facing`（表か裏か）、`sample_index`・`sample_mask`（MSAA） | `frag_depth`（深度を書き換える）、`sample_mask` |
+| 計算シェーダー | `global_invocation_id`（全体で何番目か）、`local_invocation_id`、`workgroup_id` など | 無し |
+
+- **`@location` との違い**：`@location` は、相手が自分のデータ（頂点バッファー、ほかのシェーダー、描き先）で、番号の意味は自分で決める。`@builtin` は、相手が決まった処理で、名前の一覧は WGSL が決めている。自分で新しい builtin を作ることはできない
+- **必須なのは1つだけ**：頂点シェーダーの出力の `@builtin(position)`。これが無いと、どこに三角形を描くかが決まらない。ほかは使いたいときだけ書く
+- **WebGL2 との対応**：`gl_VertexID`・`gl_InstanceID`・`gl_Position`・`gl_FragCoord`・`gl_FrontFacing`・`gl_FragDepth` が、それぞれ `vertex_index`・`instance_index`・`position`（出力）・`position`（入力）・`front_facing`・`frag_depth`。WebGL2 では `gl_` の変数が最初から用意されていて宣言しないが、WebGPU は使う物を引数や戻り値に書いて宣言する
+
+**参考**
+- [WebGPU Fundamentals WGSL（builtin の節）](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-wgsl.html#builtinname)
+- [WebGPU Fundamentals inter-stage（シェーダ間）変数](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-inter-stage-variables.html)
+- [WGSL 仕様 Built-in Values](https://www.w3.org/TR/WGSL/#builtin-values)
