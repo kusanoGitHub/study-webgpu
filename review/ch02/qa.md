@@ -453,3 +453,32 @@ JS 側：テクスチャは `createTexture` → `copyExternalImageToTexture` か
 **参考**
 - [WebGPU Fundamentals 基礎](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-fundamentals.html)
 - [WebGL2 Fundamentals Framebuffers](https://webgl2fundamentals.org/webgl/lessons/ja/webgl-framebuffers.html)
+
+## WebGL2 の描画モードと WebGPU の描画モードは同じか（2027-01-01）
+
+同じではない。WebGL2 は7種類、WebGPU は5種類で、決める場所も違う。
+
+| WebGL2（`drawElements` の第1引数） | WebGPU（パイプラインの `primitive.topology`） | 違い |
+|---|---|---|
+| `gl.POINTS` | `'point-list'` | WebGPU の点は常に1ピクセル（`gl_PointSize` に当たる物が無い）。大きな点は四角形をインスタンスで描く |
+| `gl.LINES` | `'line-list'` | どちらも線は1ピクセル（WebGL2 の `gl.lineWidth()` も多くの環境で効かない） |
+| `gl.LINE_STRIP` | `'line-strip'` | 同じ |
+| `gl.LINE_LOOP` | 無い | `line-strip` の番号の最後に始点を足して輪を閉じる |
+| `gl.TRIANGLES` | `'triangle-list'` | 同じ |
+| `gl.TRIANGLE_STRIP` | `'triangle-strip'` | 同じ |
+| `gl.TRIANGLE_FAN` | 無い | 番号を並べ直して `triangle-list` にする（`[0,1,2,3,4]` → `[0,1,2, 0,2,3, 0,3,4]`） |
+
+**決める場所の違い**
+- WebGL2：描くたびに `drawElements(gl.TRIANGLES, …)` の引数で選ぶ。同じ VAO・同じプログラムのまま、形だけ変えられる
+- WebGPU：パイプラインを作るときに `primitive.topology` で決める。形を変えるには、別のパイプラインが要る。起動時に使う形の分だけ作っておき、描くときは選ぶだけにする
+
+**strip の区切り（primitive restart）**
+- strip（つながった線・三角形）の途中で区切りたいとき、番号の最大値（16ビットなら `0xFFFF`）を入れると、そこで切れる。WebGL2 も WebGPU もいつも有効
+- WebGPU では、strip の形で番号付きで描くとき、パイプラインの `stripIndexFormat`（`'uint16'` か `'uint32'`）を、`setIndexBuffer` の形式と合わせておく
+
+**2024年のコード**：`src/webgpu/ch02/ch02_04_rendering-modes.html` に食い違いが2つある（`triangle-fan` の代わりの番号の3つ目の三角形、`line-strip` が実は `LINE_LOOP` の代わり）。教本の第2章 8節に書き足した。
+
+**参考**
+- [WebGPU Fundamentals ポイント](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-points.html)
+- [WebGPU 仕様 GPUPrimitiveTopology](https://www.w3.org/TR/webgpu/#enumdef-gpuprimitivetopology)
+- [WebGPU 仕様 stripIndexFormat](https://www.w3.org/TR/webgpu/#dom-gpuprimitivestate-stripindexformat)

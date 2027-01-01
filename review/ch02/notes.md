@@ -116,6 +116,9 @@ WebGL2 では、同じプログラムのまま `gl.TRIANGLES` と `gl.LINES` を
   - `uniformBindGroupLayout` を作っているのに使わず、`layout: 'auto'` にしている。
   - 画面の大きさが変わるたびに `configure` に `size` を渡しているが、`size` は設定項目に無い（キャンバスの `width` / `height` に自動で合う）。また `setupUniforms()` が毎回新しいバッファとバインドグループを作り、古いものを捨てていない。
   - 頂点バッファを大域変数1つに上書きしながら読み込んでいるので、終了時の `releaseResources()` は最後の部品のバッファしか消せない。
+- `src/webgpu/ch02/ch02_04_rendering-modes.html` の形ごとの番号（`TOPOLOGY_CONFIG`）：
+  - `triangle-fan` の代わりの番号が `[0, 1, 2, 0, 2, 3, 2, 3, 4]` で、3つ目の三角形が `2, 3, 4` になっている。扇は頂点 0 を中心に回るので、正しくは `[0, 1, 2, 0, 2, 3, 0, 3, 4]`（WebGL2 版の `TRIANGLE_FAN` に `[0, 1, 2, 3, 4]` を渡したときと同じ三角形）。
+  - `line-strip` の番号が `[2, 3, 4, 1, 0, 2]` で、最後に始点の 2 へ戻って輪を閉じている。これは WebGL2 版の `LINE_LOOP` の代わり。WebGL2 版の `LINE_STRIP`（`[2, 3, 4, 1, 0]`、閉じない）に当たる形は無く、WebGL2 版の7種類に対して6種類しか選べない。
 - `src/webgpu/ch02/` に `ch02_06_cone.html` が無い（WebGL2 版にはある）。
 
 ## 9. 出典と関連記事
