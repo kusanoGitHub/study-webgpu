@@ -40,3 +40,4 @@
 | 2027-01-01 | 2 | 質問 | `@location` と `@builtin` の分かれ目は誰が作ったかではなく、どの席を通るか（番号だけの席か、GPU が意味を決めた席か）。attribute と uniform の使い分けを第3章の球（頂点ごと＝位置・法線、全体＝行列・光・色）と第10章のパーティクル（インスタンスごと）で確認 | [ch02/qa.md](ch02/qa.md) | |
 | 2027-01-01 | 2 | 質問 | `@builtin` は GPU の決まった処理とやり取りする値。頂点は `vertex_index`・`instance_index` を受け取り `position` を送る（必須）。フラグメントは `position`（ピクセル座標）・`front_facing` を受け取り `frag_depth` を送る。名前の一覧は WGSL が決めている | [ch02/qa.md](ch02/qa.md) | |
 | 2027-01-01 | 2 | 質問 | シェーダーへの入力と出力の一覧（WebGL2 → WebGPU）。道は4つ：頂点バッファー（`@location`）、バインドグループ（`@group`/`@binding`：uniform・storage・テクスチャ・サンプラー）、段と段のあいだ（`@location`）、決まった処理（`@builtin`）。ほかにパイプラインの定数 `override` | [ch02/qa.md](ch02/qa.md) | |
+| 2027-01-01 | 2 | 質問 | `gl_` の変数はシェーダーの中の1回分の値、フレームバッファーは結果を書き込む先の絵。フラグメントの出力がフレームバッファーの色に書かれる。JS の `gl.` と GLSL の `gl_` は別物。WebGPU ではフレームバッファー＝描画パスの `colorAttachments`・`depthStencilAttachment` | [ch02/qa.md](ch02/qa.md) | |

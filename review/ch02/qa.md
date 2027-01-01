@@ -426,3 +426,30 @@ JS 側：テクスチャは `createTexture` → `copyExternalImageToTexture` か
 - [WebGPU Fundamentals WGSL（builtin の節）](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-wgsl.html#builtinname)
 - [WebGPU Fundamentals シェーダー定数](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-constants.html)
 - [WebGL2 Fundamentals WebGL シェーダーと GLSL](https://webgl2fundamentals.org/webgl/lessons/ja/webgl-shaders-and-glsl.html)
+
+## WebGL2 の `gl_` の変数とフレームバッファーは違うのか（2027-01-01）
+
+違う物。`gl_` の変数は「シェーダーの中の、1回の計算で使う値」、フレームバッファーは「描いた結果を書き込む先の絵（メモリ）」。
+
+| | `gl_` の変数 | フレームバッファー |
+|---|---|---|
+| 何か | シェーダー言語（GLSL）に最初から用意された変数 | 色・深度・ステンシルの絵をまとめた、書き込み先 |
+| どこにあるか | シェーダーの中 | GPU のメモリ |
+| 大きさ | 1頂点分、1ピクセル分の値（`gl_Position` は4つの数） | 画面全体の絵（1920×1080 ピクセルなど） |
+| 例 | `gl_Position`、`gl_FragCoord`、`gl_VertexID` | 画面の描き先（既定）、`gl.createFramebuffer()` で作る自前の描き先 |
+
+**つながり**
+- フラグメントシェーダーの出力 `layout(location = 0) out vec4 fragColor` → フレームバッファーの色の 0 番（`COLOR_ATTACHMENT0`）に書かれる
+- `gl_FragDepth` → フレームバッファーの深度に書かれる（書かなければ、三角形から計算した深度が使われる）
+- `gl_FragCoord` → 今フレームバッファーのどのピクセルを計算しているか、を教えてくれる
+
+**混ざりやすい所**：JS の `gl`（コンテキスト。`gl.bindFramebuffer` など）と、GLSL の `gl_`（シェーダーの変数）は名前が似ているが別物。`gl.` は JS から GPU への命令、`gl_` はシェーダーの中の変数。
+
+**WebGPU では**
+- `gl_` の変数 → `@builtin`（前の答えのとおり）
+- フレームバッファー → 専用の物は無い。描画パスを始めるときの `colorAttachments`（色を書くテクスチャ）と `depthStencilAttachment`（深度のテクスチャ）が、その役。画面に描くときは `context.getCurrentTexture()` を色の書き込み先にする
+- フラグメントの出力 `@location(0)` → `colorAttachments[0]` に書かれる
+
+**参考**
+- [WebGPU Fundamentals 基礎](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-fundamentals.html)
+- [WebGL2 Fundamentals Framebuffers](https://webgl2fundamentals.org/webgl/lessons/ja/webgl-framebuffers.html)
