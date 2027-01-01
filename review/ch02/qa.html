@@ -70,7 +70,7 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <div class="wrap">
 <nav class="top"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 <h1>第2章 描画 — 質問への答え</h1>
-<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li><li><a href="#qa">WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</a></li><li><a href="#qa">大量のモデルデータ（CAD の組立品）では、この3つが一番速い仕組みか（2026-12-31）</a></li><li><a href="#qa">詰まる所を順に外す手順と手法を図解で（2026-12-31）</a></li><li><a href="#qa">attribute・uniform・varying と、WebGPU の builtin・location・uniform の関係（2027-01-01）</a></li></ul>
+<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li><li><a href="#qa">WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</a></li><li><a href="#qa">大量のモデルデータ（CAD の組立品）では、この3つが一番速い仕組みか（2026-12-31）</a></li><li><a href="#qa">詰まる所を順に外す手順と手法を図解で（2026-12-31）</a></li><li><a href="#qa">attribute・uniform・varying と、WebGPU の builtin・location・uniform の関係（2027-01-01）</a></li><li><a href="#qa">`vec4f` の `w` とは何か。`@location` はグローバル変数か（2027-01-01）</a></li></ul>
 <p>章を読みながら出た質問と、その答え。教本（<a href="index.html">notes.md</a>）の続き。新しい質問は末尾に足す。</p>
 <section id="qa"><h2>「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</h2>
 <p>「三角形（と点・線）を、画面のピクセルに塗り分けるだけの装置」という意味。3D のことは何も知らない。</p>
@@ -122,6 +122,29 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <ul><li><strong>変わる頻度で group を分ける</strong>：<code>@group(0)</code>＝毎フレーム1回（カメラ）、<code>@group(1)</code>＝マテリアルごと、<code>@group(2)</code>＝部品ごと。変わらない group は付け替えない</li><li><strong>部品ごとの値はストレージバッファーに</strong>：部品ごとにバインドグループを付け替える代わりに、全部品の行列を1本のストレージバッファーに入れ、<code>@builtin(instance_index)</code> で自分の行を読む。付け替えが無くなり、インスタンスでまとめて描ける（3段の構造の「一覧表」をそのまま GPU に置く形）</li><li><strong>WebGL2 で同じことをするなら</strong>：uniform ブロック（UBO）で値をまとめ、部品ごとの値は属性（<code>gl.vertexAttribDivisor</code>）かテクスチャで渡す</li></ul>
 <p><strong>参考</strong></p>
 <ul><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-inter-stage-variables.html" target="_blank" rel="noopener">WebGPU Fundamentals inter-stage（シェーダ間）変数</a></li><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-uniforms.html" target="_blank" rel="noopener">WebGPU Fundamentals ユニフォーム</a></li><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-vertex-buffers.html" target="_blank" rel="noopener">WebGPU Fundamentals 頂点バッファ</a></li><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-storage-buffers.html" target="_blank" rel="noopener">WebGPU Fundamentals ストレージバッファ</a></li><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-memory-layout.html" target="_blank" rel="noopener">WebGPU Fundamentals 構造体とメモリレイアウト</a></li><li><a href="https://webgl2fundamentals.org/webgl/lessons/ja/webgl-shaders-and-glsl.html" target="_blank" rel="noopener">WebGL2 Fundamentals WebGL シェーダーと GLSL</a></li></ul>
+</section>
+<section id="qa"><h2><code>vec4f</code> の <code>w</code> とは何か。<code>@location</code> はグローバル変数か（2027-01-01）</h2>
+<p>WebGPU Fundamentals の「基礎」にある「関数 vs は <code>vec4f</code> 型の値を返す」という説明について。</p>
+<h3><code>w</code> は「あとで x・y・z を割る数」</h3>
+<ul><li>頂点シェーダーが <code>@builtin(position)</code> に返す <code>vec4f</code> の4つ目。GPU は三角形を組んだあと、自動で <strong>x・y・z を w で割る</strong>（透視除算）。割った結果が画面上の位置（正規化デバイス座標）になる</li><li><strong>2D なら <code>w = 1</code></strong>：1で割っても変わらないので、x・y をそのまま画面の位置として書ける。本の第2章や WebGPU Fundamentals の最初の三角形は、これ</li><li><strong>3D では遠さが入る</strong>：透視投影の行列をかけると、w に「カメラからの遠さ」が入る。遠い物ほど大きな数で割られ、小さく映る。遠近感は、この割り算が作っている</li><li><strong>補間にも使う</strong>：フラグメントへ渡す値（<code>@location</code> の値）を、遠近で歪まないように補間するときにも、GPU は w を使う</li><li><strong>JS の <code>{x, y, z, w}</code> との違い</strong>：<code>vec4f</code> は「4つの値の入れ物」で、w 自体に特別な意味は無い。意味を持つのは、<code>@builtin(position)</code> に返したときだけ</li></ul>
+<p><strong>WebGL2 では</strong>：<code>gl_Position</code> が同じ <code>vec4</code>。GPU が x・y・z を w で割るのも同じ。<br><strong>違いに注意</strong>：割ったあとの z（深度）の範囲が違う。WebGL2 は −1〜1、WebGPU は 0〜1。WebGL2 用の投影行列をそのまま使うと、奥行きがずれる（第4章）</p>
+<h3><code>@location</code> は変数ではなく「目印」</h3>
+<ul><li><code>@</code> で始まる物は、WGSL の<strong>属性</strong>（attribute）。関数の引数・戻り値・構造体のメンバー・変数に付けて、「これは何か」を GPU に教える目印で、値を持たない</li><li><code>@location(0)</code> は「この値は 0 番の席を通る」という意味。頂点シェーダーの入力なら頂点バッファーの 0 番、頂点の出力とフラグメントの入力なら段と段のあいだの 0 番、フラグメントの出力なら描き先の 0 番</li><li>ほかの属性：<code>@vertex</code>・<code>@fragment</code>・<code>@compute</code>（入口の関数の目印）、<code>@builtin(position)</code>（GPU の決まった値）、<code>@group(0) @binding(0)</code>（資源の場所）、<code>@interpolate(flat)</code>（補間のしかた）、<code>@workgroup_size(64)</code>（計算シェーダーの大きさ）</li></ul>
+<pre data-lang="wgsl"><code>struct VSOut {
+  @builtin(position) position: vec4f,   // GPU が x・y・z を w で割る
+  @location(0) color: vec4f,            // 0 番の席を通ってフラグメントへ
+};
+
+@vertex fn vs(@location(0) pos: vec2f, @location(1) color: vec4f) -&gt; VSOut {
+  var out: VSOut;
+  out.position = vec4f(pos, 0.0, 1.0);  // 2D なので w = 1
+  out.color = color;
+  return out;
+}</code></pre>
+<ul><li><strong>WGSL のグローバル変数</strong>は、関数の外で <code>var</code> を書いた物。たとえば <code>@group(0) @binding(0) var&lt;uniform&gt; u: Uniforms;</code>。ここでも <code>@group</code>・<code>@binding</code> は変数に付けた目印で、変数は <code>u</code> のほう</li></ul>
+<p><strong>WebGL2 では</strong>：<code>@location(0)</code> に当たるのは <code>layout(location = 0)</code> という修飾子。こちらも変数ではなく、変数に付ける目印。WebGL2 では <code>in</code>・<code>out</code>・<code>uniform</code> の変数は関数の外に書くグローバル変数だが、WebGPU では入力と出力を関数の引数と戻り値で書く</p>
+<p><strong>参考</strong></p>
+<ul><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-fundamentals.html" target="_blank" rel="noopener">WebGPU Fundamentals 基礎</a></li><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-wgsl.html#属性" target="_blank" rel="noopener">WebGPU Fundamentals WGSL（属性）</a></li><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-perspective-projection.html" target="_blank" rel="noopener">WebGPU Fundamentals 透視投影</a></li><li><a href="https://webgl2fundamentals.org/webgl/lessons/ja/webgl-3d-perspective.html" target="_blank" rel="noopener">WebGL2 Fundamentals 3D Perspective</a></li></ul>
 </section>
 <nav class="bottom"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 </div>

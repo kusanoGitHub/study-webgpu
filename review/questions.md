@@ -34,3 +34,4 @@
 | 2026-12-31 | 2 | 質問 | 大量のモデルデータで一番速い仕組みは、詰まっている所で変わる。1本に詰めるのはほぼ必須、RenderBundle は一覧が変わらない間、頂点を自分で読むのは並びがばらばらなとき。その先は GPU に描く物を決めさせる（間接描画）→ LOD | [ch02/qa.md](ch02/qa.md) | |
 | 2026-12-31 | 2 | 質問 | 詰まる所を順に外す手順（測る → 見分ける → そこだけ外す → 測り直す）と、CPU・GPU の頂点・GPU のピクセルごとの手法を図解 | [図解](ch02/bottleneck-steps.html)・[ch02/qa.md](ch02/qa.md) | |
 | 2027-01-01 | 2 | 質問 | WebGL2 の attribute・varying・フラグメントの出力は WebGPU の `@location`、uniform は `@group`/`@binding` のバッファー、`gl_` の変数は `@builtin`。名前ではなく番号でつなぐ | [ch02/qa.md](ch02/qa.md) | |
+| 2027-01-01 | 2 | 質問 | `vec4f` の `w` は、GPU が x・y・z を割る数（2D なら 1、3D では遠さが入り遠近感を作る）。`@location` は変数ではなく、値に付ける目印（属性）。割ったあとの z は WebGL2 が −1〜1、WebGPU が 0〜1 | [ch02/qa.md](ch02/qa.md) | |

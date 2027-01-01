@@ -134,3 +134,48 @@ WebGPU の3つは、データの流れ方で分かれている。
 - [WebGPU Fundamentals ストレージバッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-storage-buffers.html)
 - [WebGPU Fundamentals 構造体とメモリレイアウト](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-memory-layout.html)
 - [WebGL2 Fundamentals WebGL シェーダーと GLSL](https://webgl2fundamentals.org/webgl/lessons/ja/webgl-shaders-and-glsl.html)
+
+## `vec4f` の `w` とは何か。`@location` はグローバル変数か（2027-01-01）
+
+WebGPU Fundamentals の「基礎」にある「関数 vs は `vec4f` 型の値を返す」という説明について。
+
+### `w` は「あとで x・y・z を割る数」
+
+- 頂点シェーダーが `@builtin(position)` に返す `vec4f` の4つ目。GPU は三角形を組んだあと、自動で **x・y・z を w で割る**（透視除算）。割った結果が画面上の位置（正規化デバイス座標）になる
+- **2D なら `w = 1`**：1で割っても変わらないので、x・y をそのまま画面の位置として書ける。本の第2章や WebGPU Fundamentals の最初の三角形は、これ
+- **3D では遠さが入る**：透視投影の行列をかけると、w に「カメラからの遠さ」が入る。遠い物ほど大きな数で割られ、小さく映る。遠近感は、この割り算が作っている
+- **補間にも使う**：フラグメントへ渡す値（`@location` の値）を、遠近で歪まないように補間するときにも、GPU は w を使う
+- **JS の `{x, y, z, w}` との違い**：`vec4f` は「4つの値の入れ物」で、w 自体に特別な意味は無い。意味を持つのは、`@builtin(position)` に返したときだけ
+
+**WebGL2 では**：`gl_Position` が同じ `vec4`。GPU が x・y・z を w で割るのも同じ。
+**違いに注意**：割ったあとの z（深度）の範囲が違う。WebGL2 は −1〜1、WebGPU は 0〜1。WebGL2 用の投影行列をそのまま使うと、奥行きがずれる（第4章）
+
+### `@location` は変数ではなく「目印」
+
+- `@` で始まる物は、WGSL の**属性**（attribute）。関数の引数・戻り値・構造体のメンバー・変数に付けて、「これは何か」を GPU に教える目印で、値を持たない
+- `@location(0)` は「この値は 0 番の席を通る」という意味。頂点シェーダーの入力なら頂点バッファーの 0 番、頂点の出力とフラグメントの入力なら段と段のあいだの 0 番、フラグメントの出力なら描き先の 0 番
+- ほかの属性：`@vertex`・`@fragment`・`@compute`（入口の関数の目印）、`@builtin(position)`（GPU の決まった値）、`@group(0) @binding(0)`（資源の場所）、`@interpolate(flat)`（補間のしかた）、`@workgroup_size(64)`（計算シェーダーの大きさ）
+
+```wgsl
+struct VSOut {
+  @builtin(position) position: vec4f,   // GPU が x・y・z を w で割る
+  @location(0) color: vec4f,            // 0 番の席を通ってフラグメントへ
+};
+
+@vertex fn vs(@location(0) pos: vec2f, @location(1) color: vec4f) -> VSOut {
+  var out: VSOut;
+  out.position = vec4f(pos, 0.0, 1.0);  // 2D なので w = 1
+  out.color = color;
+  return out;
+}
+```
+
+- **WGSL のグローバル変数**は、関数の外で `var` を書いた物。たとえば `@group(0) @binding(0) var<uniform> u: Uniforms;`。ここでも `@group`・`@binding` は変数に付けた目印で、変数は `u` のほう
+
+**WebGL2 では**：`@location(0)` に当たるのは `layout(location = 0)` という修飾子。こちらも変数ではなく、変数に付ける目印。WebGL2 では `in`・`out`・`uniform` の変数は関数の外に書くグローバル変数だが、WebGPU では入力と出力を関数の引数と戻り値で書く
+
+**参考**
+- [WebGPU Fundamentals 基礎](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-fundamentals.html)
+- [WebGPU Fundamentals WGSL（属性）](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-wgsl.html#属性)
+- [WebGPU Fundamentals 透視投影](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-perspective-projection.html)
+- [WebGL2 Fundamentals 3D Perspective](https://webgl2fundamentals.org/webgl/lessons/ja/webgl-3d-perspective.html)
