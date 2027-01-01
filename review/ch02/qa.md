@@ -197,3 +197,58 @@ struct VSOut {
 **varying が出てくるコード**
 - study-webgpu の WebGPU 版で、頂点からフラグメントへ値を渡す（varying に当たる）最初のコードは **第3章** の `src/webgpu/ch03/ch03_01_goraud-lambert.html`（815〜880行あたり）。`struct VertexOutput` に `@builtin(position)` と `@location(0) fragColor` があり、フラグメントシェーダーが同じ構造体を引数で受け取る。同じファイルに、uniform（`struct Uniforms` と `@group(0) @binding(0)`）と、頂点の入力（`@location(0) position`・`@location(1) normal`）もそろっている
 - 第2章のコードには varying は出てこない。WebGL2 版も同じで、最初は第3章の `src/webgl2/ch03/ch03_01_goraud-lambert.html`（第1章の `ch01_04_showroom.html` にもあるが、WebGPU 版はまだ置き換えていない）
+
+## `ch02_07_ajax-cone.html` で builtin を使わずに `@location(0)` で渡しているのはなぜか。頂点シェーダーは GPU ではないのか。attribute と uniform の使い分け（2027-01-01）
+
+### このファイルは builtin も使っている
+
+`src/webgpu/ch02/ch02_07_ajax-cone.html` の 61〜77 行：
+
+```wgsl
+@group(0) @binding(0) var<uniform> uTransform: mat4x4<f32>;   // uniform：全体で同じ行列
+@group(0) @binding(1) var<uniform> uColor: vec4<f32>;         // uniform：全体で同じ色
+
+@vertex
+fn vertexMain(@location(0) position: vec3<f32>) -> @builtin(position) vec4<f32> {
+    return uTransform * vec4<f32>(position, 1.0);
+}
+
+@fragment
+fn fragmentMain() -> @location(0) vec4<f32> {
+  return uColor;
+}
+```
+
+| 書いてある所 | 何か | なぜその目印か |
+|---|---|---|
+| 入力 `@location(0) position` | 頂点バッファーから読む、頂点ごとの位置（attribute） | 自分で用意したデータなので `@location`。名前が `position` でも GPU の決まった値ではない。JS 側の `shaderLocation: 0` とつながる |
+| 戻り値 `@builtin(position)` | 次の決まった処理に渡す位置（`gl_Position`） | GPU が三角形を組むために使う決まった値なので `@builtin` |
+| フラグメントの戻り値 `@location(0)` | 描き先の 0 番に書く色 | 描き先（`colorAttachments[0]`）の番号なので `@location` |
+
+- 「position」という名前が2か所にあるが、入力の `position` は自分で付けた名前、`@builtin(position)` は GPU が決めた名前。別の物
+- 頂点の入力に builtin を使うのは、頂点の番号（`@builtin(vertex_index)`）やインスタンスの番号（`@builtin(instance_index)`）を読むときだけ。頂点の位置そのものは自分のデータなので、いつも `@location`
+
+### 頂点シェーダーは「GPU で動くプログラム」
+
+- GPU は装置、シェーダーは GPU の上で動く**自分で書くプログラム**。GPU の中には、シェーダーのほかに、書き換えられない**決まった処理**がある
+- 流れ：頂点シェーダー（自分のプログラム）→ 三角形を組む・ラスタライズ（決まった処理）→ フラグメントシェーダー（自分のプログラム）→ 深度テスト・ブレンド（決まった処理）
+- 前の答えの「頂点シェーダーが GPU に返す位置」は言葉が足りなかった。正しくは「頂点シェーダーが、**次の決まった処理**（三角形を組む・ラスタライズ）に渡す位置」。`@builtin` は、この決まった処理とのやり取りに使う目印
+
+### attribute と uniform の使い分け
+
+決め手は「**何ごとに値が変わるか**」。
+
+| 値が変わる単位 | WebGL2 | WebGPU | この円すいの例 |
+|---|---|---|---|
+| 頂点ごと | attribute | 頂点バッファー＋`@location`（`stepMode: 'vertex'`） | 頂点の位置 |
+| インスタンス（部品）ごと | attribute＋`gl.vertexAttribDivisor(場所, 1)` | 頂点バッファー＋`stepMode: 'instance'`、かストレージバッファーを `@builtin(instance_index)` で読む | （無し） |
+| 描く命令1回ごと（全体で同じ） | uniform | uniform バッファー＋`@group`/`@binding` | 変換の行列、色 |
+
+- **大きさの上限も違う**：WebGPU の uniform バッファーは、1つのバインディングで既定 64KiB まで（`maxUniformBufferBindingSize`）。部品数万個分の行列は入らないので、ストレージバッファー（既定 128MiB まで）に入れる
+- **速さ**：uniform を部品ごとに書き換えて描くと、描く回数だけ書き換えと付け替えが要る。部品ごとの値は、インスタンスの属性かストレージバッファーに並べ、1回で描くほうが速い（3段の構造の「一覧表」）
+
+**参考**
+- [WebGPU Fundamentals 頂点バッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-vertex-buffers.html)
+- [WebGPU Fundamentals ユニフォーム](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-uniforms.html)
+- [WebGPU Fundamentals ストレージバッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-storage-buffers.html)
+- [WebGPU Fundamentals 基礎](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-fundamentals.html)

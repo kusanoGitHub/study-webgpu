@@ -70,7 +70,7 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <div class="wrap">
 <nav class="top"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 <h1>第2章 描画 — 質問への答え</h1>
-<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li><li><a href="#qa">WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</a></li><li><a href="#qa">大量のモデルデータ（CAD の組立品）では、この3つが一番速い仕組みか（2026-12-31）</a></li><li><a href="#qa">詰まる所を順に外す手順と手法を図解で（2026-12-31）</a></li><li><a href="#qa">attribute・uniform・varying と、WebGPU の builtin・location・uniform の関係（2027-01-01）</a></li><li><a href="#qa">`vec4f` の `w` とは何か。`@location` はグローバル変数か（2027-01-01）</a></li><li><a href="#qa">WebGL2 の変数を WebGPU に置き換えるときの対応（思い違いの整理）と、varying が出てくるコード（2027-01-01）</a></li></ul>
+<ul class="toc"><li><a href="#qa">「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</a></li><li><a href="#qa">WebGPU では VAO でパイプラインを組むのか（2026-12-31）</a></li><li><a href="#qa">WebGL2 では VAO 以外の選択肢は無いと思ってよいか（2026-12-31）</a></li><li><a href="#qa">大量のモデルデータ（CAD の組立品）では、この3つが一番速い仕組みか（2026-12-31）</a></li><li><a href="#qa">詰まる所を順に外す手順と手法を図解で（2026-12-31）</a></li><li><a href="#qa">attribute・uniform・varying と、WebGPU の builtin・location・uniform の関係（2027-01-01）</a></li><li><a href="#qa">`vec4f` の `w` とは何か。`@location` はグローバル変数か（2027-01-01）</a></li><li><a href="#qa">WebGL2 の変数を WebGPU に置き換えるときの対応（思い違いの整理）と、varying が出てくるコード（2027-01-01）</a></li><li><a href="#qa">`ch02_07_ajax-cone.html` で builtin を使わずに `@location(0)` で渡しているのはなぜか。頂点シェーダーは GPU ではないのか。attribute と uniform の使い分け（2027-01-01）</a></li></ul>
 <p>章を読みながら出た質問と、その答え。教本（<a href="index.html">notes.md</a>）の続き。新しい質問は末尾に足す。</p>
 <section id="qa"><h2>「ラスタライゼーションエンジン」とはどういう意味か（2026-12-31）</h2>
 <p>「三角形（と点・線）を、画面のピクセルに塗り分けるだけの装置」という意味。3D のことは何も知らない。</p>
@@ -152,6 +152,32 @@ nav.top, nav.bottom { display: flex; flex-wrap: wrap; gap: 8px 16px; justify-con
 <ul><li>uniform の理解は合っている：バッファーを作り、バインドグループにまとめ、シェーダーでは構造体の変数として読む。<code>@group</code> がバインドグループの番号、<code>@binding</code> がその中の何番目か</li><li>覚え方：<strong>頂点ごと・ピクセルごとに流れる値は <code>@location</code>、全体で同じ値は <code>@group</code>/<code>@binding</code>、GPU の決まった値は <code>@builtin</code></strong></li></ul>
 <p><strong>varying が出てくるコード</strong></p>
 <ul><li>study-webgpu の WebGPU 版で、頂点からフラグメントへ値を渡す（varying に当たる）最初のコードは <strong>第3章</strong> の <code>src/webgpu/ch03/ch03_01_goraud-lambert.html</code>（815〜880行あたり）。<code>struct VertexOutput</code> に <code>@builtin(position)</code> と <code>@location(0) fragColor</code> があり、フラグメントシェーダーが同じ構造体を引数で受け取る。同じファイルに、uniform（<code>struct Uniforms</code> と <code>@group(0) @binding(0)</code>）と、頂点の入力（<code>@location(0) position</code>・<code>@location(1) normal</code>）もそろっている</li><li>第2章のコードには varying は出てこない。WebGL2 版も同じで、最初は第3章の <code>src/webgl2/ch03/ch03_01_goraud-lambert.html</code>（第1章の <code>ch01_04_showroom.html</code> にもあるが、WebGPU 版はまだ置き換えていない）</li></ul>
+</section>
+<section id="qa"><h2><code>ch02_07_ajax-cone.html</code> で builtin を使わずに <code>@location(0)</code> で渡しているのはなぜか。頂点シェーダーは GPU ではないのか。attribute と uniform の使い分け（2027-01-01）</h2>
+<h3>このファイルは builtin も使っている</h3>
+<p><code>src/webgpu/ch02/ch02_07_ajax-cone.html</code> の 61〜77 行：</p>
+<pre data-lang="wgsl"><code>@group(0) @binding(0) var&lt;uniform&gt; uTransform: mat4x4&lt;f32&gt;;   // uniform：全体で同じ行列
+@group(0) @binding(1) var&lt;uniform&gt; uColor: vec4&lt;f32&gt;;         // uniform：全体で同じ色
+
+@vertex
+fn vertexMain(@location(0) position: vec3&lt;f32&gt;) -&gt; @builtin(position) vec4&lt;f32&gt; {
+    return uTransform * vec4&lt;f32&gt;(position, 1.0);
+}
+
+@fragment
+fn fragmentMain() -&gt; @location(0) vec4&lt;f32&gt; {
+  return uColor;
+}</code></pre>
+<div class="scroll"><table><thead><tr><th>書いてある所</th><th>何か</th><th>なぜその目印か</th></tr></thead><tbody><tr><td>入力 <code>@location(0) position</code></td><td>頂点バッファーから読む、頂点ごとの位置（attribute）</td><td>自分で用意したデータなので <code>@location</code>。名前が <code>position</code> でも GPU の決まった値ではない。JS 側の <code>shaderLocation: 0</code> とつながる</td></tr><tr><td>戻り値 <code>@builtin(position)</code></td><td>次の決まった処理に渡す位置（<code>gl_Position</code>）</td><td>GPU が三角形を組むために使う決まった値なので <code>@builtin</code></td></tr><tr><td>フラグメントの戻り値 <code>@location(0)</code></td><td>描き先の 0 番に書く色</td><td>描き先（<code>colorAttachments[0]</code>）の番号なので <code>@location</code></td></tr></tbody></table></div>
+<ul><li>「position」という名前が2か所にあるが、入力の <code>position</code> は自分で付けた名前、<code>@builtin(position)</code> は GPU が決めた名前。別の物</li><li>頂点の入力に builtin を使うのは、頂点の番号（<code>@builtin(vertex_index)</code>）やインスタンスの番号（<code>@builtin(instance_index)</code>）を読むときだけ。頂点の位置そのものは自分のデータなので、いつも <code>@location</code></li></ul>
+<h3>頂点シェーダーは「GPU で動くプログラム」</h3>
+<ul><li>GPU は装置、シェーダーは GPU の上で動く<strong>自分で書くプログラム</strong>。GPU の中には、シェーダーのほかに、書き換えられない<strong>決まった処理</strong>がある</li><li>流れ：頂点シェーダー（自分のプログラム）→ 三角形を組む・ラスタライズ（決まった処理）→ フラグメントシェーダー（自分のプログラム）→ 深度テスト・ブレンド（決まった処理）</li><li>前の答えの「頂点シェーダーが GPU に返す位置」は言葉が足りなかった。正しくは「頂点シェーダーが、<strong>次の決まった処理</strong>（三角形を組む・ラスタライズ）に渡す位置」。<code>@builtin</code> は、この決まった処理とのやり取りに使う目印</li></ul>
+<h3>attribute と uniform の使い分け</h3>
+<p>決め手は「<strong>何ごとに値が変わるか</strong>」。</p>
+<div class="scroll"><table><thead><tr><th>値が変わる単位</th><th>WebGL2</th><th>WebGPU</th><th>この円すいの例</th></tr></thead><tbody><tr><td>頂点ごと</td><td>attribute</td><td>頂点バッファー＋<code>@location</code>（<code>stepMode: 'vertex'</code>）</td><td>頂点の位置</td></tr><tr><td>インスタンス（部品）ごと</td><td>attribute＋<code>gl.vertexAttribDivisor(場所, 1)</code></td><td>頂点バッファー＋<code>stepMode: 'instance'</code>、かストレージバッファーを <code>@builtin(instance_index)</code> で読む</td><td>（無し）</td></tr><tr><td>描く命令1回ごと（全体で同じ）</td><td>uniform</td><td>uniform バッファー＋<code>@group</code>/<code>@binding</code></td><td>変換の行列、色</td></tr></tbody></table></div>
+<ul><li><strong>大きさの上限も違う</strong>：WebGPU の uniform バッファーは、1つのバインディングで既定 64KiB まで（<code>maxUniformBufferBindingSize</code>）。部品数万個分の行列は入らないので、ストレージバッファー（既定 128MiB まで）に入れる</li><li><strong>速さ</strong>：uniform を部品ごとに書き換えて描くと、描く回数だけ書き換えと付け替えが要る。部品ごとの値は、インスタンスの属性かストレージバッファーに並べ、1回で描くほうが速い（3段の構造の「一覧表」）</li></ul>
+<p><strong>参考</strong></p>
+<ul><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-vertex-buffers.html" target="_blank" rel="noopener">WebGPU Fundamentals 頂点バッファ</a></li><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-uniforms.html" target="_blank" rel="noopener">WebGPU Fundamentals ユニフォーム</a></li><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-storage-buffers.html" target="_blank" rel="noopener">WebGPU Fundamentals ストレージバッファ</a></li><li><a href="https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-fundamentals.html" target="_blank" rel="noopener">WebGPU Fundamentals 基礎</a></li></ul>
 </section>
 <nav class="bottom"><a href="../ch01/index.html">← 第1章</a><a href="../plan.html">計画</a><a href="../ch03/index.html">第3章 →</a></nav>
 </div>
