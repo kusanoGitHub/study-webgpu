@@ -94,3 +94,43 @@ VAO を使うこと自体は前提と思ってよい。WebGL2 では VAO が標�
 ## 詰まる所を順に外す手順と手法を図解で（2026-12-31）
 
 図解は [bottleneck-steps.html](bottleneck-steps.html)。1フレームの時間は CPU と GPU の遅いほうで決まるので、測って、いちばん遅い所だけを外し、また測る。部品の多いモデルでは CPU の命令の数 → GPU の頂点の数 → GPU のピクセルの数の順に詰まりやすい。ページでは手を1つずつ打って、詰まる所が移るのを試せる（数字は目安）。
+
+## attribute・uniform・varying と、WebGPU の builtin・location・uniform の関係（2027-01-01）
+
+WebGPU の3つは、データの流れ方で分かれている。
+
+- **`@location(N)`**：頂点ごと・ピクセルごとに変わる値が、番号の付いた席を通って段から段へ流れる。WebGL2 の attribute・varying・フラグメントの出力が、すべてこれになる
+- **`@group(G) @binding(B)`**：全部の頂点・ピクセルが同じ物を読む資源（uniform バッファー、ストレージバッファー、テクスチャ、サンプラー）。WebGL2 の uniform に当たる
+- **`@builtin(名前)`**：GPU の決まった処理（三角形を組む・ラスタライズ）が作る値か、受け取る値。WebGL2 の `gl_` で始まる変数に当たる
+
+| 役割 | WebGL2（GLSL ES 3.00） | WebGPU（WGSL） | JS 側でつなぐ所 |
+|---|---|---|---|
+| 頂点ごとの入力 | `layout(location = 0) in vec3 aPosition;`（attribute） | 頂点シェーダーの引数 `@location(0) position: vec3f` | WebGL2：`gl.vertexAttribPointer(0, …)`／WebGPU：パイプラインの `vertex.buffers[].attributes[].shaderLocation: 0` |
+| 頂点 → フラグメント | `out vec3 vNormal;` と `in vec3 vNormal;`（varying） | 頂点の出力の構造体と、フラグメントの引数の `@location(1)` | JS 側は何もしない。番号が合っていればよい |
+| 補間のしかた | `flat`・`smooth` | `@interpolate(flat)`・`@interpolate(perspective)` など | 同上 |
+| フラグメントの出力 | `layout(location = 0) out vec4 fragColor;` | フラグメントの戻り値 `@location(0) vec4f` | WebGPU：`fragment.targets[0]` と `colorAttachments[0]` |
+| 全体で同じ値 | `uniform mat4 uMVP;`（1個ずつ）か uniform ブロック | `@group(0) @binding(0) var<uniform> u: Uniforms;`（構造体をまとめてバッファーに） | WebGL2：`gl.uniformMatrix4fv`／WebGPU：`writeBuffer` して `setBindGroup(0, …)` |
+| テクスチャ | `uniform sampler2D uTex;`（絵と読み方が一体） | `var t: texture_2d<f32>` と `var s: sampler` を別の binding に | バインドグループに両方入れる |
+| 大きな配列 | 無い（テクスチャで代わりをする） | `var<storage, read> parts: array<Part>` | バインドグループ |
+| 頂点の位置の出力 | `gl_Position` | 頂点の出力の `@builtin(position)` | — |
+| 頂点の番号・インスタンスの番号 | `gl_VertexID`・`gl_InstanceID` | `@builtin(vertex_index)`・`@builtin(instance_index)` | — |
+| ピクセルの位置 | `gl_FragCoord` | フラグメントの入力の `@builtin(position)` | — |
+| 表か裏か・深度の出力 | `gl_FrontFacing`・`gl_FragDepth` | `@builtin(front_facing)`・`@builtin(frag_depth)` | — |
+
+**大きな違い**
+- **名前でつなぐか、番号でつなぐか**：WebGL2 は JS から `gl.getAttribLocation`・`gl.getUniformLocation` で名前を引いて場所を調べる。WebGPU は JS とシェーダーの両方に番号を書き、パイプラインを作るときに食い違いが無いかを1回だけ確かめる
+- **uniform は1個ずつ送らない**：WebGPU に `gl.uniform*` に当たる物は無い。値は構造体にまとめてバッファーに書き、バインドグループごと切り替える。構造体の詰め方（並びと隙間）に決まりがあるので注意（下の「構造体とメモリレイアウト」）
+- **`position` は1つの名前で2つの意味**：頂点の出力ではクリップ空間の位置、フラグメントの入力ではピクセルの座標（`gl_FragCoord` と同じ）になる
+
+**速さとの関係**
+- **変わる頻度で group を分ける**：`@group(0)`＝毎フレーム1回（カメラ）、`@group(1)`＝マテリアルごと、`@group(2)`＝部品ごと。変わらない group は付け替えない
+- **部品ごとの値はストレージバッファーに**：部品ごとにバインドグループを付け替える代わりに、全部品の行列を1本のストレージバッファーに入れ、`@builtin(instance_index)` で自分の行を読む。付け替えが無くなり、インスタンスでまとめて描ける（3段の構造の「一覧表」をそのまま GPU に置く形）
+- **WebGL2 で同じことをするなら**：uniform ブロック（UBO）で値をまとめ、部品ごとの値は属性（`gl.vertexAttribDivisor`）かテクスチャで渡す
+
+**参考**
+- [WebGPU Fundamentals inter-stage（シェーダ間）変数](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-inter-stage-variables.html)
+- [WebGPU Fundamentals ユニフォーム](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-uniforms.html)
+- [WebGPU Fundamentals 頂点バッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-vertex-buffers.html)
+- [WebGPU Fundamentals ストレージバッファ](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-storage-buffers.html)
+- [WebGPU Fundamentals 構造体とメモリレイアウト](https://webgpufundamentals.org/webgpu/lessons/ja/webgpu-memory-layout.html)
+- [WebGL2 Fundamentals WebGL シェーダーと GLSL](https://webgl2fundamentals.org/webgl/lessons/ja/webgl-shaders-and-glsl.html)
